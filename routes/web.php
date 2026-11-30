@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\WebhookCallController;
 use App\Http\Controllers\Auth\AcceptInvitationController;
 use App\Http\Controllers\Automations\AutomationController;
 use App\Http\Controllers\Campaigns\CalendarController;
+use App\Http\Controllers\Campaigns\CampaignApprovalController;
 use App\Http\Controllers\Campaigns\CampaignController;
 use App\Http\Controllers\Campaigns\ContentDraftController;
 use App\Http\Controllers\Campaigns\ContentReviewController;
@@ -151,7 +152,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('campaigns/{campaign}/subject', [ContentDraftController::class, 'subject'])->name('campaigns.subject.update');
         Route::post('calendar', [CalendarController::class, 'store'])->name('calendar.store');
         Route::put('campaigns/{campaign}/planned-for', [CalendarController::class, 'plan'])->name('campaigns.plan');
-        Route::get('campaigns/{campaign}/review', [CampaignController::class, 'review'])->name('campaigns.review');
+        Route::post('campaigns/{campaign}/approval/request', [CampaignApprovalController::class, 'request'])->middleware('throttle:10,1')->name('campaigns.approval.request');
         Route::post('campaigns/{campaign}/test', [CampaignController::class, 'sendTest'])->middleware('throttle:10,1')->name('campaigns.test');
         Route::post('campaigns/{campaign}/duplicate', [CampaignController::class, 'duplicate'])->name('campaigns.duplicate');
         Route::delete('campaigns/{campaign}', [CampaignController::class, 'destroy'])->name('campaigns.destroy');
@@ -171,6 +172,17 @@ Route::middleware(['auth'])->group(function () {
         Route::get('calendar', [CalendarController::class, 'index'])->name('calendar.index');
         Route::get('campaigns/{campaign}', [CampaignController::class, 'show'])->name('campaigns.show');
         Route::get('campaigns/{campaign}/preview', [CampaignController::class, 'preview'])->name('campaigns.preview');
+    });
+
+    // Collaboration: approvers (who may not edit) and editors.
+    Route::middleware('permission:'.Permission::CampaignsApprove->value)->group(function () {
+        Route::post('campaigns/{campaign}/approval/approve', [CampaignApprovalController::class, 'approve'])->name('campaigns.approval.approve');
+        Route::post('campaigns/{campaign}/approval/changes', [CampaignApprovalController::class, 'changes'])->name('campaigns.approval.changes');
+    });
+    Route::middleware('permission:'.Permission::CampaignsManage->value.'|'.Permission::CampaignsApprove->value)->group(function () {
+        Route::post('campaigns/{campaign}/comments', [CampaignApprovalController::class, 'comment'])->middleware('throttle:30,1')->name('campaigns.comments.store');
+        // Review step: editors prepare and send; approvers review, comment and approve.
+        Route::get('campaigns/{campaign}/review', [CampaignController::class, 'review'])->name('campaigns.review');
     });
 
     // Module 5: segments.

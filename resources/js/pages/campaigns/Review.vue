@@ -10,6 +10,11 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CampaignController from '@/actions/App/Http/Controllers/Campaigns/CampaignController';
+import CampaignApprovalPanel from '@/components/CampaignApprovalPanel.vue';
+import type {
+    ApprovalState,
+    CampaignCommentItem,
+} from '@/components/CampaignApprovalPanel.vue';
 import CampaignSteps from '@/components/CampaignSteps.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -29,7 +34,11 @@ const props = defineProps<{
     blocked: boolean;
     linksChecked: boolean;
     canSend: boolean;
+    canManage: boolean;
     timezone: string;
+    brevityScore: number | null;
+    approval: ApprovalState;
+    comments: CampaignCommentItem[];
 }>();
 
 defineOptions({
@@ -118,6 +127,13 @@ const checkLinks = () =>
             </section>
 
             <aside class="space-y-6">
+                <CampaignApprovalPanel
+                    :campaign-id="campaign.id"
+                    :approval="approval"
+                    :comments="comments"
+                    :brevity-score="brevityScore"
+                />
+
                 <section class="space-y-2" aria-labelledby="s-checks">
                     <h2 id="s-checks" class="font-medium">
                         Lista de verificación
@@ -157,7 +173,11 @@ const checkLinks = () =>
                     >
                 </section>
 
-                <section class="space-y-2" aria-labelledby="s-test">
+                <section
+                    v-if="canManage"
+                    class="space-y-2"
+                    aria-labelledby="s-test"
+                >
                     <h2 id="s-test" class="font-medium">Enviar una prueba</h2>
                     <Form
                         v-bind="CampaignController.sendTest.form(campaign.id)"

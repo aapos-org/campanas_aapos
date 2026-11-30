@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UserRequest;
@@ -63,6 +64,7 @@ class UserController extends Controller
                 'email_verified_at' => now(),
             ]);
             $user->assignRole($data['role']);
+            $this->syncApproval($user, Role::from($data['role']), (bool) ($data['can_approve'] ?? false));
 
             return $user;
         });
@@ -114,6 +116,15 @@ class UserController extends Controller
             $user->syncRoles([$newRole->value]);
         });
 
+        $couldApprove = $user->hasDirectPermission(Permission::CampaignsApprove->value);
+        $this->syncApproval($user, $newRole, (bool) ($data['can_approve'] ?? $couldApprove));
+
+        if ($couldApprove !== $user->hasDirectPermission(Permission::CampaignsApprove->value)) {
+            Audit::record('users.approval_changed', 'Permiso de aprobación de campañas modificado', $user, [
+                'can_approve' => ! $couldApprove,
+            ]);
+        }
+
         if ($previousRole !== $newRole) {
             Audit::record('users.role_changed', 'Rol de usuario modificado', $user, [
                 'from' => $previousRole?->value,
@@ -139,6 +150,20 @@ class UserController extends Controller
         return back();
     }
 
+    /**
+     * Admins approve through their role; anyone else only with the direct permission.
+     */
+    private function syncApproval(User $user, Role $role, bool $canApprove): void
+    {
+        $permission = Permission::CampaignsApprove->value;
+
+        if ($canApprove && $role !== Role::Admin) {
+            $user->givePermissionTo($permission);
+        } elseif ($user->hasDirectPermission($permission)) {
+            $user->revokePermissionTo($permission);
+        }
+    }
+
     private function activeAdminCount(): int
     {
         return User::query()->role(Role::Admin->value)->where('is_active', true)->count();
@@ -158,6 +183,7 @@ class UserController extends Controller
             'role' => $role?->value,
             'role_label' => $role?->label(),
             'is_active' => $user->is_active,
+            'can_approve' => $user->hasDirectPermission(Permission::CampaignsApprove->value),
             'two_factor_enabled' => $user->hasConfirmedTwoFactor(),
             'last_login_at' => $user->last_login_at?->toIso8601String(),
             'created_at' => $user->created_at?->toIso8601String(),

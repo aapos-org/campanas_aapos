@@ -4,6 +4,7 @@ import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/NativeSelect.vue';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -21,8 +22,10 @@ const props = defineProps<{
             monthly_sends: number | null;
             daily_sends_per_connection: number | null;
         };
+        require_approval: boolean;
     };
     timezones: string[];
+    approvers: string[];
 }>();
 
 defineOptions({
@@ -35,6 +38,7 @@ const form = useForm({
     default_from_name: props.organization.default_from_name ?? '',
     default_from_email: props.organization.default_from_email ?? '',
     timezone: props.organization.timezone,
+    require_approval: props.organization.require_approval,
     // Inputs hold strings; empty = no limit.
     limits: Object.fromEntries(
         Object.entries(props.organization.limits).map(([k, v]) => [
@@ -148,6 +152,39 @@ const limitFields = [
                 </p>
                 <InputError :message="form.errors.timezone" />
             </div>
+        </section>
+
+        <section class="grid gap-3" aria-labelledby="s-approval">
+            <div>
+                <h2 id="s-approval" class="font-medium">
+                    Aprobación de campañas
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    Con la aprobación activa, una campaña solo se puede enviar o
+                    programar si otra persona con permiso de aprobación la
+                    aprobó. Cualquier cambio de asunto, remitente o contenido
+                    después de aprobarla anula la aprobación.
+                </p>
+            </div>
+            <label class="flex items-center gap-2 text-sm"
+                ><Checkbox
+                    :model-value="form.require_approval"
+                    @update:model-value="
+                        (v) => (form.require_approval = v === true)
+                    "
+                />Exigir aprobación antes de enviar</label
+            >
+            <p class="text-xs text-muted-foreground">
+                <template v-if="approvers.length"
+                    >Pueden aprobar: {{ approvers.join(', ') }}. Nadie aprueba
+                    una campaña que creó o envió a aprobación.</template
+                >
+                <template v-else
+                    >Nadie tiene todavía el permiso de aprobación.</template
+                >
+                El permiso se da en Usuarios (los administradores ya lo tienen).
+            </p>
+            <InputError :message="form.errors.require_approval" />
         </section>
 
         <section class="grid gap-4" aria-labelledby="s-limits">

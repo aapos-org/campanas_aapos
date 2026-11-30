@@ -18,6 +18,8 @@ enum Permission: string
     case CampaignsView = 'campaigns.view';
     case CampaignsManage = 'campaigns.manage';
     case CampaignsSend = 'campaigns.send';
+    /** Approve campaigns before sending (when the organization requires it). Admins, plus users given it directly. */
+    case CampaignsApprove = 'campaigns.approve';
     case ReportsView = 'reports.view';
     case ApiManage = 'api.manage';
 }

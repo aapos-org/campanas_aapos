@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Models\MailConnection;
 use App\Models\User;
+use App\Services\Campaigns\CampaignApproval;
 use App\Services\Limits\ContactLimit;
 use App\Services\Limits\MonthlySendQuota;
 use App\Services\Sending\DailySendQuota;
@@ -35,7 +37,9 @@ class OrganizationController extends Controller
         return Inertia::render('admin/organization/Edit', [
             'organization' => $organization->only(['name', 'physical_address', 'default_from_name', 'default_from_email', 'timezone']) + [
                 'limits' => collect(self::LIMIT_KEYS)->mapWithKeys(fn (string $k) => [$k => $organization->limit($k)]),
+                'require_approval' => CampaignApproval::required($organization),
             ],
+            'approvers' => User::query()->permission(Permission::CampaignsApprove->value)->where('is_active', true)->orderBy('name')->pluck('name'),
             'timezones' => DateTimeZone::listIdentifiers(DateTimeZone::AMERICA | DateTimeZone::EUROPE | DateTimeZone::UTC),
         ]);
     }
@@ -54,6 +58,7 @@ class OrganizationController extends Controller
             'limits.contacts' => ['nullable', 'integer', 'min:1', 'max:100000000'],
             'limits.monthly_sends' => ['nullable', 'integer', 'min:1', 'max:1000000000'],
             'limits.daily_sends_per_connection' => ['nullable', 'integer', 'min:1', 'max:10000000'],
+            'require_approval' => ['boolean'],
         ], [], [
             'name' => 'nombre', 'physical_address' => 'dirección física', 'default_from_name' => 'nombre del remitente',
             'default_from_email' => 'correo del remitente', 'timezone' => 'zona horaria', 'limits.contacts' => 'límite de contactos',
@@ -61,14 +66,15 @@ class OrganizationController extends Controller
         ]);
 
         $limits = collect(self::LIMIT_KEYS)->mapWithKeys(fn (string $k) => [$k => isset($data['limits'][$k]) ? (int) $data['limits'][$k] : null])->all();
-        $before = $organization->only(['name', 'physical_address', 'timezone', 'limits']);
+        $before = $organization->only(['name', 'physical_address', 'timezone', 'limits']) + ['require_approval' => CampaignApproval::required($organization)];
+        $settings = ['require_approval' => (bool) ($data['require_approval'] ?? false)] + $organization->settings;
 
-        unset($data['limits']);
-        $organization->update($data + ['limits' => $limits]);
+        unset($data['limits'], $data['require_approval']);
+        $organization->update($data + ['limits' => $limits, 'settings' => $settings]);
 
         Audit::record('organization.updated', 'Datos de la organización modificados', $organization, [
             'before' => $before,
-            'after' => $organization->only(['name', 'physical_address', 'timezone', 'limits']),
+            'after' => $organization->only(['name', 'physical_address', 'timezone', 'limits']) + ['require_approval' => CampaignApproval::required($organization)],
         ], $user);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Datos de la organización guardados.']);
 

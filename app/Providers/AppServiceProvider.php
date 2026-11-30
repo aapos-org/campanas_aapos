@@ -3,11 +3,14 @@
 namespace App\Providers;
 
 use App\Enums\Permission;
+use App\Models\Campaign;
+use App\Models\CampaignVariant;
 use App\Models\User;
 use App\Services\Ai\AiProvider;
 use App\Services\Ai\AnthropicProvider;
 use App\Services\Ai\ContentReviewer;
 use App\Services\Ai\ReviewsContent;
+use App\Services\Campaigns\CampaignApproval;
 use App\Services\Limits\ContactLimit;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
@@ -40,6 +43,16 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by('form-ip:'.$request->ip()),
             Limit::perHour(5)->by('form-email:'.$request->route('slug').'|'.mb_strtolower(trim((string) $request->input('email')))),
         ]);
+
+        // An edit after approval voids it (subject, sender, content or A/B variants).
+        Campaign::updated(fn (Campaign $campaign) => app(CampaignApproval::class)->contentChanged($campaign));
+        $variantChanged = function (CampaignVariant $variant) {
+            if (($campaign = Campaign::query()->find($variant->campaign_id)) !== null) {
+                app(CampaignApproval::class)->contentChanged($campaign);
+            }
+        };
+        CampaignVariant::saved($variantChanged);
+        CampaignVariant::deleted($variantChanged);
 
         // OpenAPI documentation (/docs/api): administrators with API access.
         Gate::define('viewApiDocs', fn (User $user) => $user->can(Permission::ApiManage->value));
