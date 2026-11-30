@@ -23,7 +23,7 @@ use Inertia\Response;
 class AiAssistantController extends Controller
 {
     /** Settings audited on change (never the key). */
-    private const array AUDITED = ['enabled', 'model', 'live_review_enabled', 'manual_review_enabled', 'debounce_ms', 'min_chars_change', 'categories', 'max_findings', 'smart_brevity_enabled', 'smart_brevity_max_words', 'daily_limit', 'monthly_limit', 'timeout_seconds'];
+    private const array AUDITED = ['enabled', 'model', 'live_review_enabled', 'manual_review_enabled', 'drafting_enabled', 'debounce_ms', 'min_chars_change', 'categories', 'max_findings', 'smart_brevity_enabled', 'smart_brevity_max_words', 'daily_limit', 'monthly_limit', 'timeout_seconds'];
 
     public function __construct(
         private readonly CurrentOrganization $current,
@@ -44,6 +44,7 @@ class AiAssistantController extends Controller
                 'enabled' => $settings->enabled,
                 'live_review_enabled' => $settings->live_review_enabled,
                 'manual_review_enabled' => $settings->manual_review_enabled,
+                'drafting_enabled' => $settings->drafting_enabled,
                 'debounce_ms' => $settings->debounce_ms,
                 'min_chars_change' => $settings->min_chars_change,
                 'categories' => $settings->categories,
@@ -71,6 +72,7 @@ class AiAssistantController extends Controller
             'model' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9][a-z0-9.\-]*$/'],
             'live_review_enabled' => ['boolean'],
             'manual_review_enabled' => ['boolean'],
+            'drafting_enabled' => ['boolean'],
             'debounce_ms' => ['required', 'integer', 'between:800,5000'],
             'min_chars_change' => ['required', 'integer', 'between:1,500'],
             'categories' => ['array'],

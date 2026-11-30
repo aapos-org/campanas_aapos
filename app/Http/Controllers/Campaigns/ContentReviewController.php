@@ -66,6 +66,7 @@ class ContentReviewController extends Controller
             'ai_available' => $settings->isUsable() && $settings->status !== 'error',
             'live_review_enabled' => $settings->live_review_enabled,
             'manual_review_enabled' => $settings->manual_review_enabled,
+            'drafting_available' => $settings->isUsable() && $settings->status !== 'error' && $settings->drafting_enabled,
             'smart_brevity_enabled' => $settings->smart_brevity_enabled,
             'smart_brevity_max_words' => $settings->smart_brevity_max_words,
             'debounce_ms' => $settings->debounce_ms,

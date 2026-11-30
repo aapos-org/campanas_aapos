@@ -18,6 +18,8 @@ interface AiProvider
      * Sends one request whose answer must follow $schema (JSON). Returns the decoded data.
      *
      * @param  array<string, mixed>  $schema
+     * @param  'low'|'medium'|'high'  $effort
+     * @param  int|null  $timeout  seconds; the organization's setting when null
      */
-    public function structured(AiAssistantSetting $settings, string $system, string $user, array $schema): ProviderResult;
+    public function structured(AiAssistantSetting $settings, string $system, string $user, array $schema, string $effort = 'low', ?int $timeout = null): ProviderResult;
 }

@@ -45,7 +45,7 @@ class AnthropicProvider implements AiProvider
         return $this->errorFrom($response);
     }
 
-    public function structured(AiAssistantSetting $settings, string $system, string $user, array $schema): ProviderResult
+    public function structured(AiAssistantSetting $settings, string $system, string $user, array $schema, string $effort = 'low', ?int $timeout = null): ProviderResult
     {
         if (! $settings->hasKey()) {
             return ProviderResult::failure('Falta la API key.');
@@ -57,13 +57,13 @@ class AnthropicProvider implements AiProvider
             'system' => $system,
             'messages' => [['role' => 'user', 'content' => $user]],
             'output_config' => array_filter([
-                // Fast reviews: low effort on models that support it.
-                'effort' => $this->supportsEffort($settings->model) ? 'low' : null,
+                // Reviews use low effort (fast); drafting asks for more.
+                'effort' => $this->supportsEffort($settings->model) ? $effort : null,
                 'format' => ['type' => 'json_schema', 'schema' => $schema],
             ]),
         ];
 
-        $client = $this->client($settings, $settings->timeout_seconds);
+        $client = $this->client($settings, $timeout ?? $settings->timeout_seconds);
 
         // Safety-classifier declines are re-run on a fallback model by the API itself.
         if ($this->supportsFallback($settings->model)) {
@@ -74,7 +74,7 @@ class AnthropicProvider implements AiProvider
         try {
             $response = $client->post('/v1/messages', $body);
         } catch (ConnectionException) {
-            return ProviderResult::failure('La revisión tardó demasiado. Se intentará de nuevo con el próximo cambio.');
+            return ProviderResult::failure('El asistente tardó demasiado en responder. Intenta de nuevo.');
         } catch (Throwable) {
             return ProviderResult::failure('No se pudo contactar al proveedor.');
         }

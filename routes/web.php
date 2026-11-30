@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\WebhookCallController;
 use App\Http\Controllers\Auth\AcceptInvitationController;
 use App\Http\Controllers\Automations\AutomationController;
 use App\Http\Controllers\Campaigns\CampaignController;
+use App\Http\Controllers\Campaigns\ContentDraftController;
 use App\Http\Controllers\Campaigns\ContentReviewController;
 use App\Http\Controllers\Campaigns\TemplateController;
 use App\Http\Controllers\Connections\GoogleOAuthController;
@@ -145,6 +146,8 @@ Route::middleware(['auth'])->group(function () {
         Route::put('campaigns/{campaign}/content', [CampaignController::class, 'updateContent'])->name('campaigns.content.update');
         Route::post('campaigns/{campaign}/template', [CampaignController::class, 'applyTemplate'])->name('campaigns.template');
         Route::post('campaigns/{campaign}/review-content', ContentReviewController::class)->middleware('throttle:30,1')->name('campaigns.review-content');
+        Route::post('campaigns/{campaign}/draft-content', [ContentDraftController::class, 'draft'])->middleware('throttle:10,1')->name('campaigns.draft-content');
+        Route::put('campaigns/{campaign}/subject', [ContentDraftController::class, 'subject'])->name('campaigns.subject.update');
         Route::get('campaigns/{campaign}/review', [CampaignController::class, 'review'])->name('campaigns.review');
         Route::post('campaigns/{campaign}/test', [CampaignController::class, 'sendTest'])->middleware('throttle:10,1')->name('campaigns.test');
         Route::post('campaigns/{campaign}/duplicate', [CampaignController::class, 'duplicate'])->name('campaigns.duplicate');
