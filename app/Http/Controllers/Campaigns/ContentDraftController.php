@@ -8,6 +8,7 @@ use App\Models\Campaign;
 use App\Models\CampaignVariant;
 use App\Models\User;
 use App\Services\Ai\AiReviewQuota;
+use App\Services\Ai\BrevityScorer;
 use App\Services\Ai\ContentDrafter;
 use App\Support\Audit;
 use App\Support\Tenancy\CurrentOrganization;
@@ -49,7 +50,7 @@ class ContentDraftController extends Controller
     /**
      * Applies a subject (and optionally a preheader) to the version being edited.
      */
-    public function subject(Request $request, Campaign $campaign, #[CurrentUser] User $user): JsonResponse
+    public function subject(Request $request, Campaign $campaign, BrevityScorer $scorer, #[CurrentUser] User $user): JsonResponse
     {
         $this->ensureEditable($campaign);
 
@@ -63,6 +64,10 @@ class ContentDraftController extends Controller
         $changes = ['subject' => $data['subject']] + (array_key_exists('preheader', $data) && $data['preheader'] !== null ? ['preheader' => $data['preheader']] : []);
         $before = $target->only(array_keys($changes));
         $target->update($changes);
+
+        if ($target instanceof Campaign) {
+            $scorer->refresh($campaign->refresh());
+        }
 
         Audit::record('campaigns.subject_updated', 'Asunto de la campaña cambiado desde el editor', $campaign, [
             'variant' => $target instanceof CampaignVariant ? $target->label : null,
