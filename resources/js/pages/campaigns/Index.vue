@@ -19,15 +19,18 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import BrevityScore from '@/components/email/BrevityScore.vue';
 import { useFormat } from '@/composables/useFormat';
 import { usePermissions } from '@/composables/usePermissions';
-import { edit, index, show } from '@/routes/campaigns';
+import { edit, index, review, show } from '@/routes/campaigns';
 import type { CampaignSummary, Paginated } from '@/types';
 
 defineProps<{
     campaigns: Paginated<CampaignSummary>;
     historic: boolean;
     historicCount: number;
+    toApprove: boolean;
+    pendingApprovalCount: number;
 }>();
 
 defineOptions({
@@ -38,12 +41,33 @@ const { dateTime, number } = useFormat();
 const { can } = usePermissions();
 const creating = ref(false);
 
-const link = (c: CampaignSummary) =>
-    ['draft', 'scheduled'].includes(c.status) &&
-    !c.is_historic &&
-    can('campaigns.manage')
-        ? edit(c.id)
-        : show(c.id);
+const editable = (c: CampaignSummary) =>
+    ['draft', 'scheduled'].includes(c.status) && !c.is_historic;
+const link = (c: CampaignSummary) => {
+    if (
+        editable(c) &&
+        c.approval_status === 'pending' &&
+        can('campaigns.approve')
+    ) {
+        return review(c.id);
+    }
+
+    return editable(c) && can('campaigns.manage') ? edit(c.id) : show(c.id);
+};
+const APPROVAL: Record<string, { label: string; class: string }> = {
+    pending: {
+        label: 'Por aprobar',
+        class: 'bg-amber-500/15 text-amber-800 dark:text-amber-200',
+    },
+    approved: {
+        label: 'Aprobada',
+        class: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200',
+    },
+    changes_requested: {
+        label: 'Cambios pedidos',
+        class: 'bg-destructive/15 text-destructive',
+    },
+};
 </script>
 
 <template>
@@ -69,8 +93,17 @@ const link = (c: CampaignSummary) =>
             <Button
                 as-child
                 size="sm"
-                :variant="historic ? 'ghost' : 'secondary'"
+                :variant="historic || toApprove ? 'ghost' : 'secondary'"
                 ><Link :href="index()">Campañas</Link></Button
+            >
+            <Button
+                v-if="pendingApprovalCount > 0 || toApprove"
+                as-child
+                size="sm"
+                :variant="toApprove ? 'secondary' : 'ghost'"
+                ><Link :href="index({ query: { aprobacion: 1 } })"
+                    >Por aprobar ({{ number(pendingApprovalCount) }})</Link
+                ></Button
             >
             <Button
                 v-if="historicCount > 0"
@@ -117,6 +150,17 @@ const link = (c: CampaignSummary) =>
                             dateTime(c.finished_at ?? c.updated_at)
                         }}</template>
                     </p>
+                    <BrevityScore
+                        v-if="c.brevity_score !== null && editable(c)"
+                        compact
+                        :score="c.brevity_score"
+                    />
+                    <span
+                        v-if="c.approval_status && editable(c)"
+                        class="rounded-full px-2 py-0.5 text-xs"
+                        :class="APPROVAL[c.approval_status].class"
+                        >{{ APPROVAL[c.approval_status].label }}</span
+                    >
                     <CampaignStatusBadge
                         :status="c.status"
                         :label="c.status_label"

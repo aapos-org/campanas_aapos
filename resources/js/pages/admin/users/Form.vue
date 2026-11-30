@@ -19,6 +19,7 @@ type EditableUser = {
     email: string;
     role: RoleValue | null;
     is_active: boolean;
+    can_approve: boolean;
 };
 
 const props = defineProps<{
@@ -39,6 +40,7 @@ defineOptions({
 
 const selectedRole = ref<RoleValue>(props.user?.role ?? 'editor');
 const isActive = ref<boolean>(props.user?.is_active ?? true);
+const canApprove = ref<boolean>(props.user?.can_approve ?? false);
 const resending = ref(false);
 
 const formDefinition = computed(() =>
@@ -84,6 +86,7 @@ const resendInvitation = () => {
                     ...data,
                     role: selectedRole,
                     is_active: isActive,
+                    can_approve: canApprove,
                 })
             "
             class="max-w-xl space-y-6"
@@ -145,6 +148,23 @@ const resendInvitation = () => {
                 </label>
                 <InputError :message="errors.role" />
             </fieldset>
+
+            <div v-if="selectedRole !== 'admin'" class="grid gap-1">
+                <div class="flex items-center gap-3">
+                    <Checkbox
+                        id="can_approve"
+                        :model-value="canApprove"
+                        @update:model-value="(v) => (canApprove = v === true)"
+                    />
+                    <Label for="can_approve">Puede aprobar campañas</Label>
+                </div>
+                <p class="pl-7 text-xs text-muted-foreground">
+                    Revisa, comenta y aprueba campañas antes de su envío (los
+                    administradores ya pueden). Nunca las que creó o envió a
+                    aprobación.
+                </p>
+                <InputError :message="errors.can_approve" />
+            </div>
 
             <div v-if="isEdit" class="flex items-center gap-3">
                 <Checkbox

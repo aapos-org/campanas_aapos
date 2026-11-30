@@ -22,6 +22,7 @@ class PreSendChecklist
         private readonly RecipientFreezer $freezer,
         private readonly DailySendQuota $quota,
         private readonly LinkRegistry $links,
+        private readonly CampaignApproval $approval,
     ) {}
 
     /**
@@ -55,6 +56,15 @@ class PreSendChecklist
                 "La conexión tiene cupo hoy ({$remaining} restantes).",
                 "La conexión solo puede enviar {$remaining} correos más hoy y hay {$recipients} destinatarios: el envío se pausará al llegar al límite.",
                 $connection->driver->isGmail() ? 'error' : 'warning');
+        }
+
+        if (CampaignApproval::required($organization) && ! $campaign->isAutomation()) {
+            $approved = $this->approval->isApproved($campaign);
+            $add('approval', $approved,
+                'Aprobada por '.($campaign->approver->name ?? 'un aprobador').'.',
+                $campaign->approval_status === CampaignApproval::APPROVED
+                    ? 'La aprobación se anuló porque la campaña cambió: hace falta aprobarla de nuevo.'
+                    : 'Falta la aprobación: esta organización exige aprobar las campañas antes de enviarlas.');
         }
 
         if ($campaign->isAbTest()) {

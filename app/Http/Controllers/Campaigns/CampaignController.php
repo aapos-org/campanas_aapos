@@ -12,6 +12,7 @@ use App\Models\AiAssistantSetting;
 use App\Models\Audience;
 use App\Models\AutomationStep;
 use App\Models\Campaign;
+use App\Models\CampaignComment;
 use App\Models\CampaignRecipient;
 use App\Models\CampaignVariant;
 use App\Models\Contact;
@@ -24,6 +25,7 @@ use App\Models\User;
 use App\Services\Ai\BrevityScorer;
 use App\Services\Ai\ContentLint;
 use App\Services\Campaigns\AbTester;
+use App\Services\Campaigns\CampaignApproval;
 use App\Services\Campaigns\CampaignRenderer;
 use App\Services\Campaigns\CampaignSender;
 use App\Services\Campaigns\ContentPreparer;
@@ -64,11 +66,13 @@ class CampaignController extends Controller
     public function index(Request $request): Response
     {
         $historic = $request->boolean('historico');
+        $toApprove = ! $historic && $request->boolean('aprobacion');
 
         $campaigns = Campaign::query()
             ->with('audience:id,name')
             ->where('is_historic', $historic)
             ->where('kind', 'regular')
+            ->when($toApprove, fn ($q) => $q->where('approval_status', CampaignApproval::PENDING)->whereIn('status', [CampaignStatus::Draft, CampaignStatus::Scheduled]))
             ->orderByRaw("CASE WHEN status IN ('sending','paused','scheduled','testing') THEN 0 ELSE 1 END")
             ->orderByDesc(DB::raw('COALESCE(finished_at, scheduled_at, updated_at)'))
             ->paginate(25)
@@ -79,6 +83,9 @@ class CampaignController extends Controller
             'campaigns' => $campaigns,
             'historic' => $historic,
             'historicCount' => Campaign::query()->where('is_historic', true)->count(),
+            'toApprove' => $toApprove,
+            'pendingApprovalCount' => Campaign::query()->where('approval_status', CampaignApproval::PENDING)
+                ->whereIn('status', [CampaignStatus::Draft, CampaignStatus::Scheduled])->where('kind', 'regular')->count(),
         ]);
     }
 
@@ -278,7 +285,7 @@ class CampaignController extends Controller
         return to_route('campaigns.content', $campaign);
     }
 
-    public function review(Campaign $campaign, PreSendChecklist $checklist): Response|RedirectResponse
+    public function review(Campaign $campaign, PreSendChecklist $checklist, CampaignApproval $approval, #[CurrentUser] User $user): Response|RedirectResponse
     {
         if ($campaign->isAutomation()) {
             return $this->toAutomation($campaign);
@@ -296,8 +303,19 @@ class CampaignController extends Controller
             'checks' => $checks,
             'blocked' => PreSendChecklist::blocks($checks),
             'linksChecked' => request()->boolean('enlaces'),
-            'canSend' => request()->user()?->can(Permission::CampaignsSend->value) ?? false,
+            'canSend' => $user->can(Permission::CampaignsSend->value),
+            'canManage' => $user->can(Permission::CampaignsManage->value),
             'timezone' => $campaign->timezone,
+            'brevityScore' => $campaign->brevity_score,
+            'approval' => $approval->state($campaign->loadMissing(['approvalRequester:id,name', 'approver:id,name']), $this->organization(), $user),
+            'comments' => $campaign->comments()->with('user:id,name')->oldest()->limit(200)->get()
+                ->map(fn (CampaignComment $c) => [
+                    'id' => $c->id,
+                    'kind' => $c->kind,
+                    'body' => $c->body,
+                    'author' => $c->user?->name,
+                    'created_at' => $c->created_at?->toIso8601String(),
+                ]),
         ]);
     }
 
@@ -591,6 +609,8 @@ class CampaignController extends Controller
             'scheduled_at' => $campaign->scheduled_at?->toIso8601String(),
             'finished_at' => $campaign->finished_at?->toIso8601String(),
             'updated_at' => $campaign->updated_at?->toIso8601String(),
+            'approval_status' => $campaign->approval_status,
+            'brevity_score' => $campaign->brevity_score,
         ];
     }
 

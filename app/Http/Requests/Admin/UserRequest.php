@@ -36,6 +36,7 @@ class UserRequest extends FormRequest
             'email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'role' => ['required', Rule::enum(Role::class)],
             'is_active' => ['sometimes', 'boolean'],
+            'can_approve' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -49,6 +50,7 @@ class UserRequest extends FormRequest
             'email' => 'correo electrónico',
             'role' => 'rol',
             'is_active' => 'estado',
+            'can_approve' => 'permiso de aprobación',
         ];
     }
 }

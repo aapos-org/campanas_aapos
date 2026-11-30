@@ -22,6 +22,8 @@ export type CampaignSummary = {
     scheduled_at: string | null;
     finished_at: string | null;
     updated_at: string | null;
+    approval_status: 'pending' | 'approved' | 'changes_requested' | null;
+    brevity_score: number | null;
 };
 
 export type CampaignDetail = CampaignSummary & {
