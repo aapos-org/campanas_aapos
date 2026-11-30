@@ -13,6 +13,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
+import BrevityScore from '@/components/email/BrevityScore.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { ReviewStatus } from '@/composables/useContentReview';
@@ -265,6 +266,12 @@ const copy = async (text: string) => {
                 >
                     Smart Brevity
                 </h3>
+                <BrevityScore
+                    v-if="metrics"
+                    class="mb-3"
+                    :score="metrics.score"
+                    :breakdown="metrics.score_breakdown"
+                />
                 <dl class="grid grid-cols-2 gap-2">
                     <div
                         v-for="m in meters"

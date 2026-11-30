@@ -12,7 +12,7 @@ use App\Models\User;
 interface ReviewsContent
 {
     /**
-     * @return array{available: bool, reason: string|null, limited: bool, deterministic: list<array<string, string>>, ai: list<array<string, string>>, metrics: array<string, int|float|bool>, cached: bool, truncated: bool}
+     * @return array{available: bool, reason: string|null, limited: bool, deterministic: list<array<string, string>>, ai: list<array<string, string>>, metrics: array<string, mixed>, cached: bool, truncated: bool}
      */
     public function review(string $subject, ?string $preheader, string $html, AiAssistantSetting $settings, Organization $organization, ?User $user = null, ?int $campaignId = null): array;
 }

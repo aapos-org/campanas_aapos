@@ -1,0 +1,73 @@
+<mjml>
+    <mj-head>
+        <mj-title>Resultados y gracias</mj-title>
+        <mj-attributes>
+            <mj-all font-family="Arial, Helvetica, sans-serif" />
+            <mj-text font-size="16px" line-height="24px" color="#1f2937" />
+            <mj-button
+                background-color="#1d4ed8"
+                color="#ffffff"
+                font-weight="bold"
+                border-radius="6px"
+                font-size="16px"
+                inner-padding="12px 24px"
+            />
+        </mj-attributes>
+    </mj-head>
+    <mj-body background-color="#eef2f9">
+        <mj-section background-color="#0f2a5f" padding="20px 24px">
+            <mj-column>
+                <mj-text
+                    color="#ffffff"
+                    font-size="13px"
+                    font-weight="bold"
+                    letter-spacing="1px"
+                    >{{ nombre_organizacion }}</mj-text
+                >
+            </mj-column>
+        </mj-section>
+        <mj-section background-color="#ffffff" padding="28px 24px 8px">
+            <mj-column>
+                <mj-text>Hola {{ nombre | 'amigo/a' }}:</mj-text>
+                <mj-text font-size="20px" line-height="28px" font-weight="bold"
+                    >Gracias: lo que logramos juntos, con su cifra, en una sola
+                    oración.</mj-text
+                >
+                <mj-text
+                    ><strong>Por qué importa:</strong> tu apoyo hizo posible
+                    esto, en una o dos frases.</mj-text
+                >
+                <mj-text
+                    ><strong>Lo que lograste:</strong>
+                    <ul style="margin: 8px 0 0; padding-left: 20px">
+                        <li>Un resultado concreto.</li>
+                        <li>Otro, con su cifra.</li>
+                        <li>Una historia corta, en una línea.</li>
+                    </ul></mj-text
+                >
+                <mj-text
+                    ><strong>Qué sigue:</strong> lo que viene y cómo seguir
+                    cerca.</mj-text
+                >
+                <mj-button href="https://example.org" align="left"
+                    >Conoce más</mj-button
+                >
+            </mj-column>
+        </mj-section>
+        <mj-section padding="16px 24px 32px">
+            <mj-column>
+                <mj-text font-size="12px" line-height="18px" color="#64748b"
+                    >{{ nombre_organizacion }} · {{ direccion_fisica }}<br /><a
+                        href="{{ enlace_baja }}"
+                        style="color: #64748b"
+                        >Darme de baja</a
+                    >
+                    ·
+                    <a href="{{ preferencias }}" style="color: #64748b"
+                        >Preferencias</a
+                    ></mj-text
+                >
+            </mj-column>
+        </mj-section>
+    </mj-body>
+</mjml>
