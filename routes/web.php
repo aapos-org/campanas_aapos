@@ -36,6 +36,7 @@ use App\Http\Controllers\Segments\SegmentController;
 use App\Http\Middleware\EnsurePasswordConfirmed;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::redirect('/', '/dashboard')->name('home');
 
@@ -286,6 +287,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('audit', [AuditLogController::class, 'index'])
             ->middleware('permission:'.Permission::AuditView->value)
             ->name('audit.index');
+
+        // Horizon inside the app layout (menu and design), in a same-origin frame.
+        Route::get('queues', fn () => Inertia::render('admin/Queues', [
+            'horizonUrl' => url(trim((string) config('horizon.path', 'horizon'), '/').'/dashboard'),
+        ]))->middleware('permission:'.Permission::SystemMonitor->value)->name('queues');
     });
 });
 
