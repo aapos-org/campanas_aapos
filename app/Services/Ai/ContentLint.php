@@ -23,6 +23,9 @@ class ContentLint
     /** A paragraph is "long" beyond 2 sentences or this many words. */
     public const int PARAGRAPH_MAX_WORDS = 60;
 
+    /** Elements that separate text (a space is added after each one). */
+    private const string BLOCKS = '//p | //li | //div | //td | //th | //tr | //h1 | //h2 | //h3 | //h4 | //h5 | //h6 | //br | //blockquote';
+
     /**
      * @return array{text: string, links: list<array{text: string, href: string}>, paragraphs: list<string>, has_bullets: bool, has_bold: bool, images_without_alt: int}
      */
@@ -35,6 +38,13 @@ class ContentLint
         foreach (iterator_to_array($xpath->query('//script|//style|//head|//title') ?: []) as $node) {
             if ($node instanceof DOMElement) {
                 $node->parentNode?->removeChild($node);
+            }
+        }
+
+        // Blocks end sentences: «noviembre.</p><p>Por qué» must not read as one word.
+        foreach (iterator_to_array($xpath->query(self::BLOCKS) ?: []) as $block) {
+            if ($block instanceof DOMElement) {
+                $block->appendChild($dom->createTextNode(' '));
             }
         }
 
@@ -79,7 +89,7 @@ class ContentLint
     }
 
     /**
-     * @return array{findings: list<array{severity: string, category: string, excerpt: string, message: string, suggestion: string, source: string}>, metrics: array<string, int|float|bool>}
+     * @return array{findings: list<array{severity: string, category: string, excerpt: string, message: string, suggestion: string, source: string}>, metrics: array<string, mixed>}
      */
     public function check(string $subject, ?string $preheader, string $html, int $maxWords, bool $smartBrevity): array
     {
@@ -127,11 +137,14 @@ class ContentLint
             $add('warning', 'imagenes', sprintf('%d %s sin texto alternativo (alt): quien no ve las imágenes no sabrá qué muestran.', $content['images_without_alt'], $content['images_without_alt'] === 1 ? 'imagen' : 'imágenes'));
         }
 
-        $metrics = $this->metrics($subject, $content, $maxWords);
+        $metrics = $this->metrics($subject, $content, $maxWords) + ['has_preheader' => filled($preheader)];
+        $words = (int) $metrics['words'];
 
-        if ($smartBrevity && $metrics['words'] > $maxWords) {
-            $add('info', 'smart_brevity', sprintf('El correo tiene %d palabras; el máximo sugerido es %d. Mueve el detalle a un enlace «Ver más».', $metrics['words'], $maxWords));
+        if ($smartBrevity && $words > $maxWords) {
+            $add('info', 'smart_brevity', sprintf('El correo tiene %d palabras; el máximo sugerido es %d. Mueve el detalle a un enlace «Ver más».', $words, $maxWords));
         }
+
+        $metrics += self::score($metrics);
 
         return ['findings' => $findings, 'metrics' => $metrics];
     }
@@ -170,6 +183,37 @@ class ContentLint
             'has_bullets' => $content['has_bullets'],
             'has_bold' => $content['has_bold'],
         ];
+    }
+
+    /**
+     * Smart Brevity score (0–100) from the metrics, with the points of each criterion.
+     * Mirrored in resources/js/lib/contentLint.ts (same weights and thresholds).
+     *
+     * @param  array<string, int|float|bool>  $m
+     * @return array{score: int, score_breakdown: list<array{key: string, points: int, max: int}>}
+     */
+    public static function score(array $m): array
+    {
+        $words = (int) $m['words'];
+        $max = max(1, (int) $m['max_words']);
+        $subject = (int) $m['subject_chars'];
+        $avg = (float) $m['avg_sentence_words'];
+        $long = (int) $m['long_paragraphs'];
+
+        // Linear falloff from full points at $good to zero at $bad.
+        $fall = fn (float $value, float $good, float $bad, int $points): int => (int) round($points * max(0, min(1, ($bad - $value) / ($bad - $good))));
+
+        $breakdown = [
+            ['key' => 'extension', 'max' => 25, 'points' => $words === 0 ? 0 : ($words <= $max ? 25 : $fall($words, $max, $max * 2, 25))],
+            ['key' => 'asunto', 'max' => 15, 'points' => $subject === 0 ? 0 : ($subject <= self::SUBJECT_MAX_CHARS ? 15 : $fall($subject, self::SUBJECT_MAX_CHARS, 90, 15))],
+            ['key' => 'frases', 'max' => 20, 'points' => $words === 0 ? 0 : ($avg <= self::SENTENCE_MAX_WORDS ? 20 : $fall($avg, self::SENTENCE_MAX_WORDS, 35, 20))],
+            ['key' => 'parrafos', 'max' => 15, 'points' => $words === 0 ? 0 : [15, 8][$long] ?? 0],
+            ['key' => 'vinetas', 'max' => 10, 'points' => $m['has_bullets'] ? 10 : 0],
+            ['key' => 'negritas', 'max' => 10, 'points' => $m['has_bold'] ? 10 : 0],
+            ['key' => 'vista_previa', 'max' => 5, 'points' => ($m['has_preheader'] ?? false) ? 5 : 0],
+        ];
+
+        return ['score' => array_sum(array_column($breakdown, 'points')), 'score_breakdown' => $breakdown];
     }
 
     /**

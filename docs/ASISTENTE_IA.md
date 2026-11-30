@@ -66,6 +66,26 @@ Método de redacción de Axios para textos cortos y escaneables. El panel muestr
 - párrafos largos (más de 2 oraciones o 60 palabras);
 - si hay viñetas y negritas.
 
+### Puntaje Smart Brevity (0–100)
+
+Calculado al instante, sin IA, en el navegador y en el servidor con los mismos pesos:
+
+| Criterio              | Puntos | Completo cuando…                                    |
+| --------------------- | -----: | --------------------------------------------------- |
+| Extensión             |     25 | hasta el máximo de palabras (baja hasta 0 al doble) |
+| Asunto                |     15 | 1–50 caracteres (baja hasta 0 a los 90)             |
+| Frases cortas         |     20 | media de 20 palabras o menos (0 a las 35)           |
+| Párrafos breves       |     15 | ningún párrafo largo (8 con uno; 0 con más)         |
+| Viñetas               |     10 | hay al menos una lista                              |
+| Etiquetas en negrita  |     10 | hay texto en negrita                                |
+| Texto de vista previa |      5 | está escrito                                        |
+
+80 o más: «Excelente»; 60–79: «Bien»; 40–59: «Mejorable»; menos: «Difícil de escanear». Es orientativo: nunca bloquea guardar ni enviar.
+
+### Plantillas Smart Brevity
+
+Tres diseños base nuevos (marcados «Smart Brevity» al empezar una campaña o una plantilla): **Noticia breve**, **Pedido de donativo** y **Resultados y gracias**. Traen la estructura lista: una oración con lo esencial, «Por qué importa», una lista y un solo botón.
+
 La IA evalúa siete reglas y cada hallazgo trae una reescritura concreta:
 
 1. Asunto corto y concreto, con la palabra más fuerte primero.

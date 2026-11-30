@@ -45,7 +45,12 @@ const props = defineProps<{
     abContent: boolean;
     mergeTags: { tag: string; label: string }[];
     templates?: { id: number; name: string; editor: string }[];
-    library?: { key: string; name: string; description: string }[];
+    library?: {
+        key: string;
+        name: string;
+        description: string;
+        smart_brevity?: boolean;
+    }[];
 }>();
 
 defineOptions({
@@ -209,7 +214,14 @@ const start = (data: { template_id?: number; base?: string }) =>
                         class="glass-card p-4 text-left hover:bg-muted/40"
                         @click="start({ base: t.key })"
                     >
-                        <span class="block font-medium">{{ t.name }}</span>
+                        <span class="flex items-center gap-2 font-medium"
+                            >{{ t.name
+                            }}<span
+                                v-if="t.smart_brevity"
+                                class="rounded-full bg-primary/15 px-2 text-[11px] font-medium text-primary"
+                                >Smart Brevity</span
+                            ></span
+                        >
                         <span class="text-sm text-muted-foreground">{{
                             t.description
                         }}</span>

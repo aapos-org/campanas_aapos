@@ -21,7 +21,12 @@ export type ReviewMetrics = {
     long_paragraphs: number;
     has_bullets: boolean;
     has_bold: boolean;
+    has_preheader: boolean;
+    score: number;
+    score_breakdown: ScorePart[];
 };
+
+export type ScorePart = { key: string; points: number; max: number };
 
 /** Public assistant settings for the editor (no secrets). */
 export type AssistantConfig = {

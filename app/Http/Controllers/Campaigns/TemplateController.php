@@ -23,6 +23,9 @@ class TemplateController extends Controller
         'boletin' => ['name' => 'Boletín', 'description' => 'Encabezado, noticia principal con imagen y dos columnas.'],
         'anuncio' => ['name' => 'Anuncio', 'description' => 'Un mensaje destacado con un botón grande.'],
         'texto' => ['name' => 'Carta', 'description' => 'Texto personal, como una carta. Llega mejor a la bandeja de entrada.'],
+        'sb-noticia' => ['name' => 'Noticia breve', 'description' => 'Lo esencial, por qué importa, qué pasó y qué sigue.', 'smart_brevity' => true],
+        'sb-donativo' => ['name' => 'Pedido de donativo', 'description' => 'La necesidad con su cifra, en números y un solo botón.', 'smart_brevity' => true],
+        'sb-resultados' => ['name' => 'Resultados y gracias', 'description' => 'Lo que se logró con su apoyo y qué sigue.', 'smart_brevity' => true],
         'blanco' => ['name' => 'En blanco', 'description' => 'Empieza desde cero.'],
     ];
 
