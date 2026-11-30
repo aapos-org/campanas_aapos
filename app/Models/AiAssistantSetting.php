@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property bool $enabled
  * @property bool $live_review_enabled
  * @property bool $manual_review_enabled
+ * @property bool $drafting_enabled
  * @property int $debounce_ms
  * @property int $min_chars_change
  * @property list<string> $categories
@@ -34,7 +35,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_verified_at
  * @property string|null $last_error
  */
-#[Fillable(['organization_id', 'provider', 'api_key', 'model', 'enabled', 'live_review_enabled', 'manual_review_enabled', 'debounce_ms', 'min_chars_change', 'categories', 'max_findings', 'smart_brevity_enabled', 'smart_brevity_max_words', 'tone_guidelines', 'daily_limit', 'monthly_limit', 'timeout_seconds', 'status', 'last_verified_at', 'last_error'])]
+#[Fillable(['organization_id', 'provider', 'api_key', 'model', 'enabled', 'live_review_enabled', 'manual_review_enabled', 'drafting_enabled', 'debounce_ms', 'min_chars_change', 'categories', 'max_findings', 'smart_brevity_enabled', 'smart_brevity_max_words', 'tone_guidelines', 'daily_limit', 'monthly_limit', 'timeout_seconds', 'status', 'last_verified_at', 'last_error'])]
 #[Hidden(['api_key'])]
 class AiAssistantSetting extends Model
 {
@@ -62,6 +63,7 @@ class AiAssistantSetting extends Model
         'enabled' => false,
         'live_review_enabled' => true,
         'manual_review_enabled' => true,
+        'drafting_enabled' => true,
         'debounce_ms' => 1800,
         'min_chars_change' => 20,
         'max_findings' => 8,
@@ -78,6 +80,7 @@ class AiAssistantSetting extends Model
             'enabled' => 'boolean',
             'live_review_enabled' => 'boolean',
             'manual_review_enabled' => 'boolean',
+            'drafting_enabled' => 'boolean',
             'smart_brevity_enabled' => 'boolean',
             'debounce_ms' => 'integer',
             'min_chars_change' => 'integer',

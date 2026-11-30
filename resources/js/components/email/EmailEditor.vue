@@ -106,7 +106,40 @@ const getContent = (): {
     };
 };
 
-defineExpose({ getContent });
+/**
+ * Inserts MJML sections (e.g. an AI draft): after the section that holds the selected
+ * block or, with nothing selected, before the last section (usually the footer).
+ */
+const insertMjml = (fragment: string): boolean => {
+    const body = editor.value?.getWrapper()?.findType('mj-body')[0];
+
+    if (!editor.value || !body) {
+        return false;
+    }
+
+    const sections = body.components();
+    let at = Math.max(0, sections.length - 1);
+    let node = editor.value.getSelected();
+
+    while (node && node.parent() && node.parent() !== body) {
+        node = node.parent();
+    }
+
+    if (node && node.parent() === body) {
+        at = sections.indexOf(node) + 1;
+    }
+
+    const added = sections.add(fragment, { at });
+    const first = Array.isArray(added) ? added[0] : added;
+
+    if (first) {
+        editor.value.select(first);
+    }
+
+    return true;
+};
+
+defineExpose({ getContent, insertMjml });
 </script>
 
 <template>

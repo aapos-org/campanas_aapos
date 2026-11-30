@@ -2,9 +2,10 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { Head, router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
-import { ArrowRight, Code, LayoutTemplate, Save } from '@lucide/vue';
+import { ArrowRight, Code, LayoutTemplate, Save, Sparkles } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import CampaignSteps from '@/components/CampaignSteps.vue';
+import ContentDraftDialog from '@/components/email/ContentDraftDialog.vue';
 import ContentReviewPanel from '@/components/email/ContentReviewPanel.vue';
 import EmailEditor from '@/components/email/EmailEditor.vue';
 import HtmlEditor from '@/components/email/HtmlEditor.vue';
@@ -90,12 +91,16 @@ const save = (then?: () => void) => {
         .finally(() => (saving.value = false));
 };
 
+const reviewSubject = ref(props.campaign.review_subject);
+const reviewPreheader = ref(props.campaign.review_preheader);
+const drafting = ref(false);
+
 // Advisory review of what is in the editor right now (never blocks saving).
 const assistant = useContentReview({
     url: reviewContent.url(props.campaign.id),
     variant: props.variant,
-    subject: props.campaign.review_subject,
-    preheader: props.campaign.review_preheader,
+    subject: () => reviewSubject.value,
+    preheader: () => reviewPreheader.value,
     knownTags: props.mergeTagKeys,
     config: props.assistant,
     getHtml: () =>
@@ -123,6 +128,30 @@ watch(html, () => assistant.notifyChange());
 if (props.campaign.editor === 'html' && hasContent) {
     assistant.runLocal();
 }
+
+/** Puts an AI draft into the editor (not saved until «Guardar»). */
+const insertDraft = (content: { html: string; mjml: string }) => {
+    if (props.campaign.editor === 'visual') {
+        if (!visual.value?.insertMjml(content.mjml)) {
+            toast.error('El editor todavía no está listo.');
+
+            return;
+        }
+    } else {
+        html.value = /<\/body>/i.test(html.value)
+            ? html.value.replace(/<\/body>/i, `${content.html}\n</body>`)
+            : `${html.value}\n${content.html}`;
+    }
+
+    assistant.notifyChange();
+    toast.success('Borrador insertado. Revísalo y guarda los cambios.');
+};
+
+const subjectChanged = (subject: string, preheader: string | null) => {
+    reviewSubject.value = subject;
+    reviewPreheader.value = preheader;
+    assistant.runLocal();
+};
 
 const start = (data: { template_id?: number; base?: string }) =>
     router.post(applyTemplate.url(props.campaign.id), data);
@@ -205,7 +234,13 @@ const start = (data: { template_id?: number; base?: string }) =>
         <template v-else>
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h1 class="text-xl font-semibold">{{ campaign.name }}</h1>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
+                    <Button
+                        v-if="reviewConfig.drafting_available"
+                        variant="outline"
+                        @click="drafting = true"
+                        ><Sparkles aria-hidden="true" />Redactar con IA</Button
+                    >
                     <Button
                         variant="secondary"
                         :disabled="saving"
@@ -305,6 +340,15 @@ const start = (data: { template_id?: number; base?: string }) =>
                     @review-now="assistant.review(true)"
                 />
             </div>
+            <ContentDraftDialog
+                v-model:open="drafting"
+                :campaign-id="campaign.id"
+                :variant="variant"
+                :max-words="reviewConfig.smart_brevity_max_words"
+                :get-html="assistant.getHtml"
+                @insert="insertDraft"
+                @subject="subjectChanged"
+            />
         </template>
     </div>
 </template>

@@ -78,6 +78,27 @@ La IA evalúa siete reglas y cada hallazgo trae una reescritura concreta:
 
 Se puede apagar para toda la organización (configuración) o solo en el editor de cada persona (**Aplicar Smart Brevity**, se recuerda en el navegador).
 
+## Redactar con IA
+
+Botón **Redactar con IA** en el editor de contenido (si el asistente está activo y la opción «Redactar con IA» está encendida en la configuración):
+
+- **A partir de notas**: puntos sueltos, datos y cifras → un correo con Smart Brevity.
+- **Reescribir el correo actual**: toma el texto que hay en el editor y lo reorganiza con Smart Brevity, conservando su mensaje y sus datos.
+
+Se elige el **objetivo** (informar, pedir un donativo, invitar, agradecer), la **extensión** (corto, hasta 150 palabras; estándar, hasta el máximo de Smart Brevity) y, opcionalmente, el **enlace del botón**.
+
+El resultado trae tres asuntos (con **Usar**, que guarda el asunto y el texto de vista previa de la versión que se edita), el borrador y una lista **Para revisar antes de enviar** con lo que faltó en las notas. **Insertar en el correo** lo agrega al editor (en el visual, después del bloque seleccionado o antes del pie) sin guardar: hay que revisar y pulsar **Guardar**.
+
+Seguridad:
+
+- el modelo devuelve **solo texto**; el HTML y el MJML los arma el servidor con todo escapado, así que no puede insertar etiquetas, scripts ni enlaces;
+- el único enlace es el que escribe la persona (solo `https://`);
+- solo se conserva la variable `{{ nombre }}`; cualquier otra se elimina;
+- las notas van entre `<notas>` y se tratan como datos, no como instrucciones;
+- cada borrador cuenta para los cupos diario y mensual y queda en la auditoría (sin el texto).
+
+Usa esfuerzo medio (no bajo como la revisión), así que cada borrador tarda más y cuesta algo más que una revisión.
+
 ## En el editor
 
 El panel _Revisión del contenido_ aparece junto al editor (visual o HTML, y en cada versión de una prueba A/B, con su propio asunto):

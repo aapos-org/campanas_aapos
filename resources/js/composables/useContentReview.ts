@@ -18,8 +18,9 @@ export type ReviewStatus =
 type Options = {
     url: string;
     variant: string | null;
-    subject: string;
-    preheader: string | null;
+    /** Current subject and preheader of the version being edited. */
+    subject: () => string;
+    preheader: () => string | null;
     knownTags: string[];
     config: AssistantConfig;
     /** Current HTML of the editor (unsaved); null while the editor is not ready. */
@@ -116,8 +117,8 @@ export function useContentReview(options: Options) {
         }
 
         const result = lintContent(
-            options.subject,
-            options.preheader,
+            options.subject(),
+            options.preheader(),
             html,
             options.knownTags,
             config.value.smart_brevity_max_words,
@@ -257,6 +258,7 @@ export function useContentReview(options: Options) {
         smartBrevity,
         notifyChange,
         runLocal,
+        getHtml: options.getHtml,
         review,
         setLive,
     };

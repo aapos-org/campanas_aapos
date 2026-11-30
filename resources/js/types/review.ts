@@ -28,6 +28,7 @@ export type AssistantConfig = {
     ai_available: boolean;
     live_review_enabled: boolean;
     manual_review_enabled: boolean;
+    drafting_available: boolean;
     smart_brevity_enabled: boolean;
     smart_brevity_max_words: number;
     debounce_ms: number;
@@ -51,4 +52,28 @@ export type ReviewResponse = {
         monthly_limit: number | null;
     };
     config: AssistantConfig;
+};
+
+export type DraftSection = { label: string; text: string; bullets: string[] };
+
+export type Draft = {
+    subjects: string[];
+    preheader: string;
+    greeting: string;
+    lede: string;
+    why_it_matters: string;
+    sections: DraftSection[];
+    cta_text: string;
+    closing: string;
+    editor_notes: string[];
+};
+
+export type DraftResponse = {
+    available: boolean;
+    reason: string | null;
+    limited: boolean;
+    draft: Draft | null;
+    html: string | null;
+    mjml: string | null;
+    usage: ReviewResponse['usage'];
 };

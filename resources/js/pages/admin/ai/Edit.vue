@@ -34,6 +34,7 @@ type Settings = {
     enabled: boolean;
     live_review_enabled: boolean;
     manual_review_enabled: boolean;
+    drafting_enabled: boolean;
     debounce_ms: number;
     min_chars_change: number;
     categories: string[];
@@ -72,6 +73,7 @@ const form = useForm({
     model: props.settings.model,
     live_review_enabled: props.settings.live_review_enabled,
     manual_review_enabled: props.settings.manual_review_enabled,
+    drafting_enabled: props.settings.drafting_enabled,
     debounce_ms: props.settings.debounce_ms,
     min_chars_change: props.settings.min_chars_change,
     categories: [...props.settings.categories],
@@ -311,6 +313,15 @@ const statusLabel = {
                             (v) => (form.manual_review_enabled = v === true)
                         "
                     />Botón «Revisar ahora»</label
+                >
+                <label class="flex items-center gap-2 text-sm"
+                    ><Checkbox
+                        :model-value="form.drafting_enabled"
+                        @update:model-value="
+                            (v) => (form.drafting_enabled = v === true)
+                        "
+                    />«Redactar con IA»: borradores a partir de notas o
+                    reescritura con Smart Brevity</label
                 >
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="grid gap-1.5">
