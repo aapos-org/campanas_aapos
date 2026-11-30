@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WebhookCallController;
 use App\Http\Controllers\Auth\AcceptInvitationController;
 use App\Http\Controllers\Automations\AutomationController;
+use App\Http\Controllers\Campaigns\CalendarController;
 use App\Http\Controllers\Campaigns\CampaignController;
 use App\Http\Controllers\Campaigns\ContentDraftController;
 use App\Http\Controllers\Campaigns\ContentReviewController;
@@ -148,6 +149,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('campaigns/{campaign}/review-content', ContentReviewController::class)->middleware('throttle:30,1')->name('campaigns.review-content');
         Route::post('campaigns/{campaign}/draft-content', [ContentDraftController::class, 'draft'])->middleware('throttle:10,1')->name('campaigns.draft-content');
         Route::put('campaigns/{campaign}/subject', [ContentDraftController::class, 'subject'])->name('campaigns.subject.update');
+        Route::post('calendar', [CalendarController::class, 'store'])->name('calendar.store');
+        Route::put('campaigns/{campaign}/planned-for', [CalendarController::class, 'plan'])->name('campaigns.plan');
         Route::get('campaigns/{campaign}/review', [CampaignController::class, 'review'])->name('campaigns.review');
         Route::post('campaigns/{campaign}/test', [CampaignController::class, 'sendTest'])->middleware('throttle:10,1')->name('campaigns.test');
         Route::post('campaigns/{campaign}/duplicate', [CampaignController::class, 'duplicate'])->name('campaigns.duplicate');
@@ -165,6 +168,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware('permission:'.Permission::CampaignsView->value)->group(function () {
         Route::get('campaigns', [CampaignController::class, 'index'])->name('campaigns.index');
+        Route::get('calendar', [CalendarController::class, 'index'])->name('calendar.index');
         Route::get('campaigns/{campaign}', [CampaignController::class, 'show'])->name('campaigns.show');
         Route::get('campaigns/{campaign}/preview', [CampaignController::class, 'preview'])->name('campaigns.preview');
     });

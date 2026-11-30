@@ -21,6 +21,7 @@ use App\Models\Segment;
 use App\Models\Tag;
 use App\Models\Template;
 use App\Models\User;
+use App\Services\Ai\BrevityScorer;
 use App\Services\Ai\ContentLint;
 use App\Services\Campaigns\AbTester;
 use App\Services\Campaigns\CampaignRenderer;
@@ -57,6 +58,7 @@ class CampaignController extends Controller
         private readonly CurrentOrganization $current,
         private readonly ContentPreparer $preparer,
         private readonly LinkRegistry $links,
+        private readonly BrevityScorer $brevity,
     ) {}
 
     public function index(Request $request): Response
@@ -172,6 +174,7 @@ class CampaignController extends Controller
             ]);
         }
 
+        $this->brevity->refresh($campaign);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Campaña guardada.']);
 
         return back();
@@ -228,6 +231,7 @@ class CampaignController extends Controller
             'design' => $campaign->editor === 'visual' ? ($data['design'] ?? $target->design) : null,
             'html' => $this->preparer->prepare((string) ($data['html'] ?? '')),
         ]);
+        $this->brevity->refresh($campaign->refresh());
 
         if ($campaign->isAutomation()) {
             // Automation emails are never "started": their links are registered on save.

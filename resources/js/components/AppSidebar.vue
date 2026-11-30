@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import {
+    CalendarDays,
     Activity,
     BarChart3,
     Building2,
@@ -43,6 +44,7 @@ import { index as auditIndex } from '@/routes/admin/audit';
 import { index as outgoingWebhooksIndex } from '@/routes/admin/outgoing-webhooks';
 import { edit as organizationEdit } from '@/routes/admin/organization';
 import { index as automationsIndex } from '@/routes/automations';
+import { index as calendarIndex } from '@/routes/calendar';
 import { index as campaignsIndex } from '@/routes/campaigns';
 import { index as templatesIndex } from '@/routes/templates';
 import { index as audiencesIndex } from '@/routes/audiences';
@@ -78,6 +80,12 @@ const navGroups: NavGroup[] = [
                 title: 'Campañas',
                 href: campaignsIndex(),
                 icon: Megaphone,
+                permission: 'campaigns.view',
+            },
+            {
+                title: 'Calendario',
+                href: calendarIndex(),
+                icon: CalendarDays,
                 permission: 'campaigns.view',
             },
             {
