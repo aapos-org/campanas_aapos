@@ -38,6 +38,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard, usage } from '@/routes';
+import { queues } from '@/routes/admin';
 import { edit as aiEdit } from '@/routes/admin/ai';
 import { index as apiIndex } from '@/routes/admin/api';
 import { index as auditIndex } from '@/routes/admin/audit';
@@ -56,7 +57,6 @@ import { index as segmentsIndex } from '@/routes/segments';
 import { index as tagsIndex } from '@/routes/tags';
 import { index as connectionsIndex } from '@/routes/connections';
 import { index as usersIndex } from '@/routes/admin/users';
-import { index as horizonIndex } from '@/routes/horizon';
 import { index as reportsIndex } from '@/routes/reports';
 import { index as webhooksIndex } from '@/routes/webhooks';
 import type { NavGroup } from '@/types';
@@ -214,10 +214,9 @@ const navGroups: NavGroup[] = [
             },
             {
                 title: 'Colas (Horizon)',
-                href: horizonIndex(),
+                href: queues(),
                 icon: Activity,
                 permission: 'system.monitor',
-                external: true,
             },
         ],
     },

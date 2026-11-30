@@ -24,6 +24,11 @@ class SecurityHeaders
 
         $response->headers->set('X-Content-Type-Options', 'nosniff');
 
+        // Horizon is shown inside the app's own «Colas» page (same origin only).
+        if ($this->isHorizon($request) && ! $response->headers->has('X-Frame-Options')) {
+            $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        }
+
         // Public forms can be embedded in iframes on other sites; everything else cannot.
         if (! $this->isEmbeddable($request) && ! $response->headers->has('X-Frame-Options')) {
             $response->headers->set('X-Frame-Options', 'DENY');
@@ -45,10 +50,8 @@ class SecurityHeaders
 
     private function policy(Request $request, string $nonce): string
     {
-        $horizonPath = trim((string) config('horizon.path', 'horizon'), '/');
-
-        if ($request->is($horizonPath, $horizonPath.'/*')) {
-            return "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+        if ($this->isHorizon($request)) {
+            return "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'";
         }
 
         // API documentation (admins only): Scramble's UI loads Stoplight Elements from unpkg.
@@ -84,6 +87,13 @@ class SecurityHeaders
         return collect($directives)
             ->map(fn (array $sources, string $name) => $name.' '.implode(' ', array_filter($sources)))
             ->implode('; ');
+    }
+
+    private function isHorizon(Request $request): bool
+    {
+        $path = trim((string) config('horizon.path', 'horizon'), '/');
+
+        return $request->is($path, $path.'/*');
     }
 
     private function isEmbeddable(Request $request): bool
