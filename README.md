@@ -57,7 +57,24 @@ Servicios auxiliares:
 | PostgreSQL                            | `localhost:54320` (usuario `sail`, contraseña `password`) |
 | Redis                                 | `localhost:63790`                                         |
 
-Para desarrollo con recarga en caliente usa `./vendor/bin/sail npm run dev` (Vite en el puerto 5174) y, en otra terminal, `./vendor/bin/sail artisan horizon`.
+`sail up -d` también arranca dos contenedores de fondo con la misma imagen de la aplicación:
+
+- **`horizon`**: procesa las colas (envíos de campañas, importaciones, webhooks).
+- **`scheduler`**: ejecuta `schedule:work` (campañas programadas, decisión A/B, automatizaciones y métricas de Horizon).
+
+Ambos se reinician solos si fallan o si Docker se reinicia (`restart: unless-stopped`). Horizon no recarga el código PHP: después de cambiarlo, reinícialo con:
+
+```bash
+./vendor/bin/sail restart horizon
+```
+
+Para ver qué están haciendo:
+
+```bash
+./vendor/bin/sail logs -f horizon scheduler
+```
+
+Para desarrollo con recarga en caliente del frontend usa `./vendor/bin/sail npm run dev` (Vite en el puerto 5174). No ejecutes `sail artisan horizon` ni `schedule:work` a mano: ya corren en sus contenedores, y un segundo programador despacharía tareas por duplicado.
 
 ## Calidad y pruebas
 
@@ -85,7 +102,7 @@ Solo las pruebas:
 
 Gmail limita los envíos diarios; la aplicación lleva la cuenta por conexión y no supera el límite configurado.
 
-Las importaciones se procesan en la cola `imports` (Horizon, supervisor `supervisor-imports`). En desarrollo, ejecuta `./vendor/bin/sail artisan horizon` para que avancen.
+Las importaciones se procesan en la cola `imports` (Horizon, supervisor `supervisor-imports`). En desarrollo las procesa el contenedor `horizon` que arranca con `sail up -d`.
 
 ## Migración desde Mailchimp
 
