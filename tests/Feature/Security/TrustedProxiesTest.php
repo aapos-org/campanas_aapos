@@ -16,13 +16,18 @@ function viaHttpsProxy(object $test)
 it('builds https URLs when the proxy is trusted', function () {
     config(['trustedproxy.proxies' => '*']);
 
-    $html = viaHttpsProxy($this)->assertOk()->getContent();
+    viaHttpsProxy($this)->assertOk();
 
-    expect($html)->toContain('https://campanas.example.org/')->not->toContain('http://campanas.example.org/');
+    // The same generator builds the Vite asset URLs (the tests run without Vite).
+    expect(request()->secure())->toBeTrue()
+        ->and(asset('build/app.js'))->toBe('https://campanas.example.org/build/app.js');
 });
 
 it('ignores forwarded headers from proxies that are not trusted', function () {
     config(['trustedproxy.proxies' => '10.0.0.1']);
 
-    expect(viaHttpsProxy($this)->assertOk()->getContent())->not->toContain('campanas.example.org');
+    viaHttpsProxy($this)->assertOk();
+
+    expect(request()->secure())->toBeFalse()
+        ->and(asset('build/app.js'))->not->toContain('campanas.example.org');
 });
