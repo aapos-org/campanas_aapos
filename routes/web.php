@@ -15,6 +15,7 @@ use App\Http\Controllers\Campaigns\CampaignApprovalController;
 use App\Http\Controllers\Campaigns\CampaignController;
 use App\Http\Controllers\Campaigns\ContentDraftController;
 use App\Http\Controllers\Campaigns\ContentReviewController;
+use App\Http\Controllers\Campaigns\EmailImageController;
 use App\Http\Controllers\Campaigns\TemplateController;
 use App\Http\Controllers\Connections\GoogleOAuthController;
 use App\Http\Controllers\Connections\MailConnectionController;
@@ -147,6 +148,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('campaigns/{campaign}', [CampaignController::class, 'update'])->name('campaigns.update');
         Route::get('campaigns/{campaign}/content', [CampaignController::class, 'content'])->name('campaigns.content');
         Route::put('campaigns/{campaign}/content', [CampaignController::class, 'updateContent'])->name('campaigns.content.update');
+        Route::post('email-images', [EmailImageController::class, 'store'])->middleware('throttle:30,1')->name('email-images.store');
         Route::post('campaigns/{campaign}/template', [CampaignController::class, 'applyTemplate'])->name('campaigns.template');
         Route::post('campaigns/{campaign}/review-content', ContentReviewController::class)->middleware('throttle:30,1')->name('campaigns.review-content');
         Route::post('campaigns/{campaign}/draft-content', [ContentDraftController::class, 'draft'])->middleware('throttle:10,1')->name('campaigns.draft-content');

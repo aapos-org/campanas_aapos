@@ -32,7 +32,7 @@ docker run --rm -v "$PWD":/app -w /app composer:latest composer install --ignore
 ```
 
 ```bash
-./vendor/bin/sail artisan key:generate && ./vendor/bin/sail artisan migrate --seed
+./vendor/bin/sail artisan key:generate && ./vendor/bin/sail artisan migrate --seed && ./vendor/bin/sail artisan storage:link
 ```
 
 ```bash
@@ -75,6 +75,19 @@ Para ver qué están haciendo:
 ```
 
 Para desarrollo con recarga en caliente del frontend usa `./vendor/bin/sail npm run dev` (Vite en el puerto 5174). No ejecutes `sail artisan horizon` ni `schedule:work` a mano: ya corren en sus contenedores, y un segundo programador despacharía tareas por duplicado.
+
+### Probar envíos reales desde tu equipo
+
+Las imágenes de los correos, el píxel de apertura, los enlaces rastreados y el de baja apuntan a `APP_URL`. Con `http://localhost:8080` los destinatarios no ven las imágenes y no se registran aperturas ni clics (el checklist de envío lo avisa). Para probar con buzones reales:
+
+1. Expón la app con un túnel **sin página de aviso** y pon su dirección en `APP_URL` (y `TRUSTED_PROXIES=*`). El plan gratuito de ngrok muestra su aviso (ERR_NGROK_6024) a los navegadores y al proxy de imágenes de Gmail, así que las imágenes y las aperturas no llegan; sí sirve un plan de pago de ngrok o un túnel rápido de Cloudflare (`cloudflared tunnel --url http://localhost:8080`).
+2. Reinicia los procesos de fondo para que lean la nueva dirección:
+
+```bash
+./vendor/bin/sail restart horizon scheduler
+```
+
+Entregas, rebotes y quejas de spam solo llegan por los webhooks de ElasticEmail: con una conexión de Gmail esas tarjetas quedan en 0.
 
 ## Calidad y pruebas
 

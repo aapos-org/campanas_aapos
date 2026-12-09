@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Template;
 use App\Models\User;
 use App\Services\Campaigns\ContentPreparer;
+use App\Services\Campaigns\InlineImages;
 use App\Support\Audit;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +30,10 @@ class TemplateController extends Controller
         'blanco' => ['name' => 'En blanco', 'description' => 'Empieza desde cero.'],
     ];
 
-    public function __construct(private readonly ContentPreparer $preparer) {}
+    public function __construct(
+        private readonly ContentPreparer $preparer,
+        private readonly InlineImages $images,
+    ) {}
 
     public function index(): Response
     {
@@ -92,8 +96,8 @@ class TemplateController extends Controller
         $template->update([
             'name' => $data['name'],
             'description' => $data['description'] ?? null,
-            'mjml' => $template->editor === 'visual' ? ($data['mjml'] ?? $template->mjml) : null,
-            'design' => $template->editor === 'visual' ? ($data['design'] ?? $template->design) : null,
+            'mjml' => $template->editor === 'visual' ? $this->images->extract($data['mjml'] ?? $template->mjml) : null,
+            'design' => $template->editor === 'visual' ? $this->images->extractDeep($data['design'] ?? $template->design) : null,
             'html' => $this->preparer->prepare((string) ($data['html'] ?? '')),
         ]);
 

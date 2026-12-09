@@ -88,6 +88,12 @@ class PreSendChecklist
                 'warning');
         }
 
+        $host = (string) parse_url((string) config('app.url'), PHP_URL_HOST);
+        $add('public_url', self::isPublicHost($host),
+            'Las imágenes y los enlaces de baja y rastreo apuntan a '.$host.'.',
+            "La dirección de la aplicación (APP_URL) es «{$host}», que no es pública: los destinatarios no verán las imágenes, el enlace de baja no funcionará y no se registrarán aperturas ni clics.",
+            'warning');
+
         $add('test', $campaign->last_test_sent_at !== null, 'Se envió un correo de prueba.', 'Aún no envías un correo de prueba (recomendado).', 'warning');
 
         if ($checkLinks) {
@@ -96,6 +102,22 @@ class PreSendChecklist
         }
 
         return $checks;
+    }
+
+    /** Whether recipients can reach the host the emails link to (images, tracking, unsubscribe). */
+    public static function isPublicHost(string $host): bool
+    {
+        $host = strtolower(trim($host, '[]'));
+
+        if ($host === '' || $host === 'localhost' || preg_match('/\.(localhost|test|local|internal)$/', $host)) {
+            return false;
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        }
+
+        return true;
     }
 
     /**

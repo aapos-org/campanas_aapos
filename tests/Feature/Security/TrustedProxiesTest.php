@@ -10,7 +10,7 @@ function viaHttpsProxy(object $test)
         'X-Forwarded-Proto' => 'https',
         'X-Forwarded-Host' => 'campanas.example.org',
         'X-Forwarded-Port' => '443',
-    ])->get('/login');
+    ])->get('http://localhost/login'); // Absolute: the tests must not depend on the local APP_URL.
 }
 
 it('builds https URLs when the proxy is trusted', function () {
