@@ -7,6 +7,8 @@
 import type { Editor } from 'grapesjs';
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { Spinner } from '@/components/ui/spinner';
+import { xsrfToken } from '@/lib/http';
+import { store as uploadImage } from '@/routes/email-images';
 
 const props = defineProps<{
     mjml: string | null;
@@ -19,6 +21,7 @@ const container = ref<HTMLElement | null>(null);
 const editor = shallowRef<Editor | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
+const uploadError = ref<string | null>(null);
 
 onMounted(async () => {
     try {
@@ -44,6 +47,23 @@ onMounted(async () => {
             storageManager: false,
             cssIcons: '',
             selectorManager: { componentFirst: true },
+            // Images are uploaded and linked, never embedded in base64: Gmail does not show
+            // embedded images and clips messages over ~102 KB.
+            assetManager: {
+                upload: uploadImage.url(),
+                uploadName: 'files',
+                embedAsBase64: false,
+                credentials: 'same-origin',
+                fetchOptions: (options) => ({
+                    ...options,
+                    headers: {
+                        ...(options.headers as Record<string, string>),
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-XSRF-TOKEN': xsrfToken(),
+                    },
+                }),
+            },
             i18n: {
                 locale: 'es',
                 detectLocale: false,
@@ -69,6 +89,11 @@ onMounted(async () => {
         }
 
         editor.value.on('update', () => emit('change'));
+        editor.value.on('asset:upload:start', () => (uploadError.value = null));
+        editor.value.on('asset:upload:error', () => {
+            uploadError.value =
+                'No se pudo subir la imagen. Usa PNG, JPG, GIF o WebP de hasta 10 MB.';
+        });
         emit('ready');
     } catch (e) {
         error.value = 'No se pudo cargar el editor visual. Recarga la página.';
@@ -155,6 +180,13 @@ defineExpose({ getContent, insertMjml });
         </div>
         <p v-if="error" class="p-4 text-sm text-destructive" role="alert">
             {{ error }}
+        </p>
+        <p
+            v-if="uploadError"
+            class="absolute inset-x-0 top-0 z-20 bg-destructive px-4 py-2 text-sm text-white"
+            role="alert"
+        >
+            {{ uploadError }}
         </p>
         <div ref="container" class="h-full" />
     </div>

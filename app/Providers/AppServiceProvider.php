@@ -11,6 +11,7 @@ use App\Services\Ai\AnthropicProvider;
 use App\Services\Ai\ContentReviewer;
 use App\Services\Ai\ReviewsContent;
 use App\Services\Campaigns\CampaignApproval;
+use App\Services\Campaigns\InlineImages;
 use App\Services\Limits\ContactLimit;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
@@ -30,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(CurrentOrganization::class);
         $this->app->scoped(ContactLimit::class);
+        $this->app->scoped(InlineImages::class);
         $this->app->bind(AiProvider::class, AnthropicProvider::class);
         $this->app->bind(ReviewsContent::class, ContentReviewer::class);
     }

@@ -10,11 +10,15 @@ use TijsVerkoyen\CssToInlineStyles\CssToInlineStyles;
  */
 class ContentPreparer
 {
-    public function __construct(private readonly EmailHtmlSanitizer $sanitizer) {}
+    public function __construct(
+        private readonly EmailHtmlSanitizer $sanitizer,
+        private readonly InlineImages $images,
+    ) {}
 
     public function prepare(string $html): string
     {
-        $clean = $this->sanitizer->sanitize($html);
+        // Embedded (base64) images become links to hosted files: email clients do not show them.
+        $clean = $this->sanitizer->sanitize((string) $this->images->extract($html));
 
         if ($clean === '') {
             return '';

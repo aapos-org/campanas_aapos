@@ -2,6 +2,16 @@
  * Small JSON POST helper for endpoints that are not Inertia visits (e.g. live previews).
  * Sends Laravel's XSRF token from its cookie.
  */
+/** Laravel's XSRF token, read from its cookie (it may rotate: read it on every request). */
+export function xsrfToken(): string {
+    return decodeURIComponent(
+        document.cookie
+            .split('; ')
+            .find((c) => c.startsWith('XSRF-TOKEN='))
+            ?.slice('XSRF-TOKEN='.length) ?? '',
+    );
+}
+
 export function postJson<T>(url: string, body: unknown): Promise<T> {
     return requestJson<T>('POST', url, body);
 }
@@ -12,13 +22,6 @@ export async function requestJson<T>(
     body: unknown,
     signal?: AbortSignal,
 ): Promise<T> {
-    const token = decodeURIComponent(
-        document.cookie
-            .split('; ')
-            .find((c) => c.startsWith('XSRF-TOKEN='))
-            ?.slice('XSRF-TOKEN='.length) ?? '',
-    );
-
     const response = await fetch(url, {
         method,
         credentials: 'same-origin',
@@ -26,7 +29,7 @@ export async function requestJson<T>(
             'Content-Type': 'application/json',
             Accept: 'application/json',
             'X-Requested-With': 'XMLHttpRequest',
-            'X-XSRF-TOKEN': token,
+            'X-XSRF-TOKEN': xsrfToken(),
         },
         body: JSON.stringify(body),
         signal,

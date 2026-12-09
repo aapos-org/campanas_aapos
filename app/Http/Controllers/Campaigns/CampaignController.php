@@ -29,6 +29,7 @@ use App\Services\Campaigns\CampaignApproval;
 use App\Services\Campaigns\CampaignRenderer;
 use App\Services\Campaigns\CampaignSender;
 use App\Services\Campaigns\ContentPreparer;
+use App\Services\Campaigns\InlineImages;
 use App\Services\Campaigns\LinkRegistry;
 use App\Services\Campaigns\PreSendChecklist;
 use App\Services\Reports\CampaignReport;
@@ -59,6 +60,7 @@ class CampaignController extends Controller
     public function __construct(
         private readonly CurrentOrganization $current,
         private readonly ContentPreparer $preparer,
+        private readonly InlineImages $images,
         private readonly LinkRegistry $links,
         private readonly BrevityScorer $brevity,
     ) {}
@@ -234,8 +236,8 @@ class CampaignController extends Controller
 
         $target = $this->contentVariant($request, $campaign) ?? $campaign;
         $target->update([
-            'mjml' => $campaign->editor === 'visual' ? ($data['mjml'] ?? $target->mjml) : null,
-            'design' => $campaign->editor === 'visual' ? ($data['design'] ?? $target->design) : null,
+            'mjml' => $campaign->editor === 'visual' ? $this->images->extract($data['mjml'] ?? $target->mjml) : null,
+            'design' => $campaign->editor === 'visual' ? $this->images->extractDeep($data['design'] ?? $target->design) : null,
             'html' => $this->preparer->prepare((string) ($data['html'] ?? '')),
         ]);
         $this->brevity->refresh($campaign->refresh());
