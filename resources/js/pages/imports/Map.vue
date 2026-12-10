@@ -42,7 +42,6 @@ const mapping = reactive<Record<number, string>>(
 );
 const form = reactive({
     status: 'non_subscribed',
-    update_existing: true,
     tags: '',
     consent_confirmed: false,
     consent_detail: '',
@@ -60,7 +59,6 @@ const submit = () => {
         {
             mapping,
             status: form.status,
-            update_existing: form.update_existing,
             tags: form.tags
                 .split(',')
                 .map((t) => t.trim())
@@ -182,18 +180,12 @@ const submit = () => {
                 </AlertDescription>
             </Alert>
 
-            <label class="flex items-start gap-2 text-sm">
-                <Checkbox
-                    :model-value="form.update_existing"
-                    @update:model-value="
-                        (v) => (form.update_existing = v === true)
-                    "
-                />
-                <span>
-                    Actualizar los datos de contactos que ya existen (solo con
-                    valores no vacíos; nunca cambia bajas ni rebotes).
-                </span>
-            </label>
+            <p class="text-sm text-muted-foreground">
+                Los correos que ya están en la base de datos se omiten: no se
+                modifican sus datos ni se agregan a esta audiencia, y aparecen
+                en el reporte. Solo una lista de bajas se aplica también a
+                ellos.
+            </p>
 
             <div class="grid gap-1.5">
                 <Label for="tags"
