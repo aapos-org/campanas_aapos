@@ -38,7 +38,6 @@ function startImport(object $test, ImportBatch $batch, array $options = []): Imp
     $test->actingAs($test->admin)->post(route('imports.start', $batch), $options + [
         'mapping' => ['0' => 'email', '1' => 'first_name', '2' => 'phone', '3' => 'field:birthday', '4' => 'tags'],
         'status' => 'subscribed',
-        'update_existing' => true,
         'tags' => ['Importados'],
         'consent_confirmed' => true,
         'consent_detail' => 'Inscritos al congreso 2026',
@@ -124,18 +123,36 @@ it('requires exactly one email column', function () {
     ])->assertSessionHasErrors('mapping');
 });
 
-it('updates existing contacts only with non-empty values and keeps their consent', function () {
+it('leaves contacts already in the database untouched and out of other audiences', function () {
     $existing = Contact::factory()->create(['email' => 'ana@example.com', 'first_name' => 'Ana', 'last_name' => 'López']);
-    Subscription::create(['audience_id' => $this->audience->id, 'contact_id' => $existing->id, 'status' => ContactStatus::Subscribed, 'consent_source' => 'form', 'consent_at' => now()->subYear()]);
+    $other = Audience::factory()->create();
+    Subscription::create(['audience_id' => $other->id, 'contact_id' => $existing->id, 'status' => ContactStatus::Subscribed, 'consent_source' => 'form', 'consent_at' => now()->subYear()]);
 
-    $batch = startImport($this, uploadCsv($this, "email,nombre,tel,cumple,tags\nana@example.com,,,15/08,\n"));
+    $csv = "email,nombre,tel,cumple,tags\nana@example.com,Anita,,15/08,VIP\nnueva@example.com,Nueva,,,\n";
+    $batch = startImport($this, uploadCsv($this, $csv));
 
     $existing->refresh();
     expect($existing->first_name)->toBe('Ana')
-        ->and($existing->last_name)->toBe('López')
-        ->and($existing->fields['birthday'])->toBe('08-15')
-        ->and(Subscription::query()->sole()->consent_source)->toBe('form')
-        ->and($batch->updated_count)->toBe(1);
+        ->and($existing->fields)->not->toHaveKey('birthday')
+        ->and($existing->tags()->count())->toBe(0)
+        ->and($existing->subscriptions()->pluck('audience_id')->all())->toBe([$other->id])
+        ->and(Subscription::query()->where('audience_id', $this->audience->id)->count())->toBe(1)
+        ->and($batch->created_count)->toBe(1)
+        ->and($batch->updated_count)->toBe(0)
+        ->and($batch->skipped_count)->toBe(1);
+
+    expect($this->actingAs($this->admin)->get(route('imports.report', $batch))->streamedContent())
+        ->toContain('Ya existía en la base de datos');
+});
+
+it('restores deleted contacts as new ones', function () {
+    $deleted = Contact::factory()->create(['email' => 'vuelve@example.com', 'first_name' => 'Antes']);
+    $deleted->delete();
+
+    $batch = startImport($this, uploadCsv($this, "email,nombre,tel,cumple,tags\nvuelve@example.com,Vuelve,,,\n"));
+
+    expect(Contact::query()->where('email', 'vuelve@example.com')->sole()->first_name)->toBe('Vuelve')
+        ->and($batch->created_count)->toBe(1);
 });
 
 it('imports a list of unsubscribes into the suppression list', function () {
@@ -147,6 +164,20 @@ it('imports a list of unsubscribes into the suppression list', function () {
     ])->assertSessionHasNoErrors();
 
     expect(app(SuppressionService::class)->isSuppressed('fuera@example.com', $this->audience->id))->toBeTrue();
+});
+
+it('still applies a list of unsubscribes to contacts already in the database', function () {
+    $existing = Contact::factory()->create(['email' => 'socio@example.com']);
+    Subscription::create(['audience_id' => $this->audience->id, 'contact_id' => $existing->id, 'status' => ContactStatus::Subscribed]);
+    $batch = uploadCsv($this, "email\nsocio@example.com\n");
+
+    $this->actingAs($this->admin)->post(route('imports.start', $batch), [
+        'mapping' => ['0' => 'email'],
+        'status' => 'unsubscribed',
+    ])->assertSessionHasNoErrors();
+
+    expect(app(SuppressionService::class)->isSuppressed('socio@example.com', $this->audience->id))->toBeTrue()
+        ->and($batch->fresh()->skipped_count)->toBe(0);
 });
 
 it('reads Latin-1 CSV files exported by Excel', function () {

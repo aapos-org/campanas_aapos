@@ -81,3 +81,16 @@ it('lists forms that inherit double opt-in from their audience', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page->where('forms.0.double_opt_in', true));
 });
+
+it('deletes a form from the list and stops serving it', function () {
+    $this->actingAs($this->editor)->post(route('forms.store'), formPayload())->assertSessionHasNoErrors();
+    $form = Form::query()->sole();
+
+    $this->actingAs(userWithRole(Role::Viewer, $this->editor->organization))->delete(route('forms.destroy', $form))->assertForbidden();
+
+    $this->actingAs($this->editor)->delete(route('forms.destroy', $form))->assertRedirect(route('forms.index'));
+
+    expect(Form::query()->count())->toBe(0);
+    $this->get(route('forms.public.show', $form->slug))->assertNotFound();
+    $this->actingAs($this->editor)->get(route('forms.index'))->assertInertia(fn ($page) => $page->has('forms', 0));
+});

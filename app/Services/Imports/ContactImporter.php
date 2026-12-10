@@ -26,6 +26,9 @@ use Throwable;
  *  - Duplicates inside the file: the first occurrence wins, the rest are skipped.
  *  - Suppressed addresses (global or audience) are NEVER subscribed: the row is reported.
  *  - Unsubscribed/cleaned memberships are never reactivated.
+ *  - Contacts already in the database are skipped: their data, audiences and tags stay as
+ *    they are (D50). Only a list of unsubscribes still applies to them, and deleted contacts
+ *    are restored as if they were new.
  *  - "subscribed" requires a consent statement given when starting the import.
  *  - Invalid optional values (phone, date...) are dropped and reported as warnings.
  */
@@ -172,7 +175,6 @@ class ContactImporter
         $emails = array_keys($parsed);
         $options = $batch->options;
         $targetStatus = ContactStatus::from((string) ($options['status'] ?? ContactStatus::NonSubscribed->value));
-        $updateExisting = (bool) ($options['update_existing'] ?? true);
 
         $contacts = Contact::query()->withTrashed()->whereIn('email', $emails)->get()->keyBy('email');
         $subscriptions = Subscription::query()
@@ -186,18 +188,20 @@ class ContactImporter
         foreach ($parsed as $email => $item) {
             /** @var Contact|null $contact */
             $contact = $contacts->get($email);
-            $isNewContact = $contact === null;
+            $isNewContact = $contact === null || $contact->trashed();
+
+            if ($contact !== null && ! $contact->trashed() && $targetStatus !== ContactStatus::Unsubscribed) {
+                $counters['skipped']++;
+                $report[] = $this->reportRow($batch, $item['number'], $email, 'skipped', 'Ya existía en la base de datos: no se modificó ni se agregó a esta audiencia.', $item['cells']);
+
+                continue;
+            }
 
             if ($contact === null) {
                 $contact = Contact::create(['email' => $email, 'organization_id' => $batch->organization_id] + $item['attributes']);
-            } else {
-                if ($contact->trashed()) {
-                    $contact->restore();
-                }
-
-                if ($updateExisting) {
-                    $this->updateContact($contact, $item['attributes']);
-                }
+            } elseif ($contact->trashed()) {
+                $contact->restore();
+                $this->updateContact($contact, $item['attributes']);
             }
 
             $tagsByContact[$contact->id] = array_values(array_map(strval(...), array_merge((array) ($options['tags'] ?? []), $item['tags'])));

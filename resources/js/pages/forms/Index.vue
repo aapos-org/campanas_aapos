@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
-import { ExternalLink, FileText, Plus } from '@lucide/vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { ExternalLink, FileText, Plus, Trash2 } from '@lucide/vue';
+import { ref } from 'vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useFormat } from '@/composables/useFormat';
-import { create, edit, index } from '@/routes/forms';
+import { create, destroy, edit, index } from '@/routes/forms';
 
 type FormRow = {
     id: number;
@@ -25,6 +27,20 @@ defineOptions({
 });
 
 const { number } = useFormat();
+
+const deleting = ref<FormRow | null>(null);
+const confirmOpen = ref(false);
+
+const askDelete = (form: FormRow) => {
+    deleting.value = form;
+    confirmOpen.value = true;
+};
+
+const remove = () => {
+    if (deleting.value) {
+        router.delete(destroy.url(deleting.value.id), { preserveScroll: true });
+    }
+};
 </script>
 
 <template>
@@ -89,8 +105,27 @@ const { number } = useFormat();
                         <ExternalLink aria-hidden="true" />
                         Ver
                     </Button>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        class="text-destructive"
+                        :aria-label="`Eliminar el formulario ${form.name}`"
+                        @click="askDelete(form)"
+                    >
+                        <Trash2 aria-hidden="true" />
+                        Eliminar
+                    </Button>
                 </div>
             </li>
         </ul>
     </div>
+
+    <ConfirmDialog
+        v-model:open="confirmOpen"
+        :title="`¿Eliminar el formulario «${deleting?.name ?? ''}»?`"
+        description="Su página y los sitios donde esté insertado dejarán de mostrarlo. Los contactos ya suscritos no cambian."
+        confirm-label="Eliminar"
+        destructive
+        @confirm="remove"
+    />
 </template>

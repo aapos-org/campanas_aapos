@@ -121,7 +121,6 @@ class ImportController extends Controller
             'mapping' => ['required', 'array'],
             'mapping.*' => ['required', 'string', Rule::in($validTargets)],
             'status' => ['required', Rule::in([ContactStatus::Subscribed->value, ContactStatus::NonSubscribed->value, ContactStatus::Unsubscribed->value])],
-            'update_existing' => ['boolean'],
             'tags' => ['array'],
             'tags.*' => ['string', 'max:100'],
             'consent_confirmed' => ['exclude_unless:status,subscribed', 'accepted'],
@@ -149,7 +148,6 @@ class ImportController extends Controller
             'mapping' => $mapping->all(),
             'options' => [
                 'status' => $data['status'],
-                'update_existing' => (bool) ($data['update_existing'] ?? true),
                 'tags' => array_values(array_filter(array_map('trim', $data['tags'] ?? []))),
                 'consent_detail' => $data['consent_detail'] ?? null,
             ],

@@ -47,7 +47,7 @@ it('stops creating contacts at the limit, from the panel and from imports', func
     $this->actingAs($this->admin)->post(route('imports.store', $audience), ['file' => UploadedFile::fake()->createWithContent('c.csv', "correo\nquinto@example.com\n")]);
     $batch = ImportBatch::query()->latest('id')->firstOrFail();
     $this->actingAs($this->admin)->post(route('imports.start', $batch), [
-        'mapping' => ['0' => 'email'], 'status' => 'subscribed', 'update_existing' => true, 'consent_confirmed' => true, 'consent_detail' => 'Lista del congreso',
+        'mapping' => ['0' => 'email'], 'status' => 'subscribed', 'consent_confirmed' => true, 'consent_detail' => 'Lista del congreso',
     ]);
 
     // The import stops with the limit message instead of creating contacts beyond it.
