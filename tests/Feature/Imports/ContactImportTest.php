@@ -145,6 +145,37 @@ it('leaves contacts already in the database untouched and out of other audiences
         ->toContain('Ya existía en la base de datos');
 });
 
+it('shows in the report the audiences where each skipped contact is now', function () {
+    $existing = Contact::factory()->create(['email' => 'ana@example.com']);
+    $other = Audience::factory()->create(['name' => 'Guatemala']);
+    Subscription::create(['audience_id' => $other->id, 'contact_id' => $existing->id, 'status' => ContactStatus::Subscribed]);
+
+    $batch = startImport($this, uploadCsv($this, "email,nombre,tel,cumple,tags\nana@example.com,Ana,,,\nnueva@example.com,Nueva,,,\nnueva@example.com,Otra,,,\n"));
+
+    $this->actingAs($this->admin)->get(route('imports.show', $batch))
+        ->assertInertia(fn ($page) => $page
+            ->where('issues.0.email', 'ana@example.com')
+            ->where('issues.0.audiences', [['id' => $other->id, 'name' => 'Guatemala', 'status_label' => ContactStatus::Subscribed->label(), 'current' => false]])
+            ->where('issues.1.audiences', null));
+});
+
+it('imports contacts whose only audiences were deleted as if they were new', function () {
+    $orphan = Contact::factory()->create(['email' => 'huerfano@example.com', 'first_name' => 'Antes']);
+    $gone = Audience::factory()->create();
+    Subscription::create(['audience_id' => $gone->id, 'contact_id' => $orphan->id, 'status' => ContactStatus::NonSubscribed]);
+    $gone->delete();
+
+    $batch = startImport($this, uploadCsv($this, "email,nombre,tel,cumple,tags\nhuerfano@example.com,Ahora,,,\n"));
+
+    $subscription = Subscription::query()->where('audience_id', $this->audience->id)->where('contact_id', $orphan->id)->sole();
+    expect($batch->created_count)->toBe(1)
+        ->and($batch->skipped_count)->toBe(0)
+        ->and($subscription->status)->toBe(ContactStatus::Subscribed)
+        ->and($subscription->consent_detail)->toContain('Inscritos al congreso 2026')
+        ->and($orphan->fresh()->first_name)->toBe('Ahora')
+        ->and($orphan->fresh()->tags->pluck('name')->all())->toBe(['Importados']);
+});
+
 it('restores deleted contacts as new ones', function () {
     $deleted = Contact::factory()->create(['email' => 'vuelve@example.com', 'first_name' => 'Antes']);
     $deleted->delete();

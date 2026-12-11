@@ -27,14 +27,17 @@ use Throwable;
  *  - Suppressed addresses (global or audience) are NEVER subscribed: the row is reported.
  *  - Unsubscribed/cleaned memberships are never reactivated.
  *  - Contacts already in the database are skipped: their data, audiences and tags stay as
- *    they are (D50). Only a list of unsubscribes still applies to them, and deleted contacts
- *    are restored as if they were new.
+ *    they are (D50). Only a list of unsubscribes still applies to them. Deleted contacts, and
+ *    contacts left in no active audience (theirs were deleted), are imported as if new (D59).
  *  - "subscribed" requires a consent statement given when starting the import.
  *  - Invalid optional values (phone, date...) are dropped and reported as warnings.
  */
 class ContactImporter
 {
     public const int CHUNK_SIZE = 500;
+
+    /** Report reason for contacts skipped because they already exist (the report links their audiences). */
+    public const string EXISTING_REASON = 'Ya existía en la base de datos: no se modificó ni se agregó a esta audiencia.';
 
     /** @var array<string, true> emails already seen in this file */
     private array $seen = [];
@@ -183,24 +186,33 @@ class ContactImporter
             ->get()
             ->keyBy('contact_id');
         $suppressed = $this->suppressions->suppressedAmong($emails, $batch->audience_id);
+        // Contacts in at least one audience that still exists; the rest count as new.
+        $inActiveAudience = Subscription::query()
+            ->whereIn('contact_id', $contacts->pluck('id'))
+            ->whereHas('audience')
+            ->distinct()
+            ->pluck('contact_id')
+            ->flip();
         $tagsByContact = [];
 
         foreach ($parsed as $email => $item) {
             /** @var Contact|null $contact */
             $contact = $contacts->get($email);
-            $isNewContact = $contact === null || $contact->trashed();
+            $isNewContact = $contact === null || $contact->trashed() || ! $inActiveAudience->has($contact->id);
 
-            if ($contact !== null && ! $contact->trashed() && $targetStatus !== ContactStatus::Unsubscribed) {
+            if (! $isNewContact && $targetStatus !== ContactStatus::Unsubscribed) {
                 $counters['skipped']++;
-                $report[] = $this->reportRow($batch, $item['number'], $email, 'skipped', 'Ya existía en la base de datos: no se modificó ni se agregó a esta audiencia.', $item['cells']);
+                $report[] = $this->reportRow($batch, $item['number'], $email, 'skipped', self::EXISTING_REASON, $item['cells']);
 
                 continue;
             }
 
             if ($contact === null) {
                 $contact = Contact::create(['email' => $email, 'organization_id' => $batch->organization_id] + $item['attributes']);
-            } elseif ($contact->trashed()) {
-                $contact->restore();
+            } elseif ($isNewContact) {
+                if ($contact->trashed()) {
+                    $contact->restore();
+                }
                 $this->updateContact($contact, $item['attributes']);
             }
 
