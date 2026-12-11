@@ -40,6 +40,9 @@ export type CampaignDetail = CampaignSummary & {
     rate_per_minute: number | null;
     track_opens: boolean;
     track_clicks: boolean;
+    ga_tracking: boolean;
+    ga_title: string | null;
+    ga_default_title: string;
     failed_count: number;
     skipped_count: number;
     status_reason: string | null;

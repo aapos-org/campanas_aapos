@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Models\MailConnection;
 use App\Models\User;
+use App\Services\Campaigns\AnalyticsTagger;
 use App\Services\Campaigns\CampaignApproval;
 use App\Services\Limits\ContactLimit;
 use App\Services\Limits\MonthlySendQuota;
@@ -17,6 +18,7 @@ use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -38,7 +40,9 @@ class OrganizationController extends Controller
             'organization' => $organization->only(['name', 'physical_address', 'default_from_name', 'default_from_email', 'timezone']) + [
                 'limits' => collect(self::LIMIT_KEYS)->mapWithKeys(fn (string $k) => [$k => $organization->limit($k)]),
                 'require_approval' => CampaignApproval::required($organization),
+                'analytics_domains' => implode(', ', (array) ($organization->settings['analytics_domains'] ?? [])),
             ],
+            'analyticsDefault' => implode(', ', AnalyticsTagger::domains($organization->replicate()->forceFill(['settings' => []]))),
             'approvers' => User::query()->permission(Permission::CampaignsApprove->value)->where('is_active', true)->orderBy('name')->pluck('name'),
             'timezones' => DateTimeZone::listIdentifiers(DateTimeZone::AMERICA | DateTimeZone::EUROPE | DateTimeZone::UTC),
         ]);
@@ -59,6 +63,7 @@ class OrganizationController extends Controller
             'limits.monthly_sends' => ['nullable', 'integer', 'min:1', 'max:1000000000'],
             'limits.daily_sends_per_connection' => ['nullable', 'integer', 'min:1', 'max:10000000'],
             'require_approval' => ['boolean'],
+            'analytics_domains' => ['nullable', 'string', 'max:1000'],
         ], [], [
             'name' => 'nombre', 'physical_address' => 'dirección física', 'default_from_name' => 'nombre del remitente',
             'default_from_email' => 'correo del remitente', 'timezone' => 'zona horaria', 'limits.contacts' => 'límite de contactos',
@@ -67,9 +72,10 @@ class OrganizationController extends Controller
 
         $limits = collect(self::LIMIT_KEYS)->mapWithKeys(fn (string $k) => [$k => isset($data['limits'][$k]) ? (int) $data['limits'][$k] : null])->all();
         $before = $organization->only(['name', 'physical_address', 'timezone', 'limits']) + ['require_approval' => CampaignApproval::required($organization)];
-        $settings = ['require_approval' => (bool) ($data['require_approval'] ?? false)] + $organization->settings;
+        $domains = $this->analyticsDomains((string) ($data['analytics_domains'] ?? ''));
+        $settings = ['require_approval' => (bool) ($data['require_approval'] ?? false), 'analytics_domains' => $domains] + $organization->settings;
 
-        unset($data['limits'], $data['require_approval']);
+        unset($data['limits'], $data['require_approval'], $data['analytics_domains']);
         $organization->update($data + ['limits' => $limits, 'settings' => $settings]);
 
         Audit::record('organization.updated', 'Datos de la organización modificados', $organization, [
@@ -79,6 +85,32 @@ class OrganizationController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Datos de la organización guardados.']);
 
         return back();
+    }
+
+    /**
+     * «amigosproobras.org, https://www.tienda.org/» → ['amigosproobras.org', 'tienda.org'].
+     *
+     * @return list<string>
+     */
+    private function analyticsDomains(string $input): array
+    {
+        $domains = [];
+
+        foreach (preg_split('/[\s,;]+/', $input) ?: [] as $raw) {
+            $domain = AnalyticsTagger::normalizeDomain($raw);
+
+            if ($domain === '') {
+                continue;
+            }
+
+            if (! preg_match('/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/', $domain)) {
+                throw ValidationException::withMessages(['analytics_domains' => "«{$raw}» no es un dominio válido."]);
+            }
+
+            $domains[] = $domain;
+        }
+
+        return array_values(array_unique($domains));
     }
 
     public function usage(ContactLimit $contacts, MonthlySendQuota $monthly, DailySendQuota $daily): Response

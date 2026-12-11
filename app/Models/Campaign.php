@@ -26,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $audience_id
  * @property list<int> $tag_ids
  * @property int|null $segment_id
+ * @property bool $ga_tracking
+ * @property string|null $ga_title
  * @property array{audience?: string|null, segment?: string|null, tags?: list<string>}|null $sent_to
  * @property string $kind
  * @property string|null $ab_type
@@ -76,7 +78,7 @@ use Illuminate\Support\Carbon;
  * @property-read Segment|null $segment
  * @property-read Collection<int, CampaignVariant> $variants
  */
-#[Fillable(['organization_id', 'name', 'subject', 'preheader', 'from_name', 'from_email', 'reply_to', 'audience_id', 'tag_ids', 'segment_id', 'sent_to', 'kind', 'ab_type', 'ab_sample_percent', 'ab_metric', 'ab_wait_hours', 'ab_winner_variant_id', 'ab_sample_finished_at', 'ab_decided_at', 'mail_connection_id', 'template_id', 'editor', 'mjml', 'design', 'html', 'status', 'scheduled_at', 'planned_for', 'brevity_score', 'approval_status', 'approval_requested_by', 'approval_requested_at', 'approved_by', 'approved_at', 'approval_fingerprint', 'timezone', 'rate_per_minute', 'track_opens', 'track_clicks', 'recipients_count', 'sent_count', 'failed_count', 'skipped_count', 'status_reason', 'job_batch_id', 'started_at', 'finished_at', 'last_test_sent_at', 'is_historic', 'mailchimp_id', 'mailchimp_web_id', 'report_summary', 'created_by'])]
+#[Fillable(['organization_id', 'name', 'subject', 'preheader', 'from_name', 'from_email', 'reply_to', 'audience_id', 'tag_ids', 'segment_id', 'sent_to', 'kind', 'ab_type', 'ab_sample_percent', 'ab_metric', 'ab_wait_hours', 'ab_winner_variant_id', 'ab_sample_finished_at', 'ab_decided_at', 'mail_connection_id', 'template_id', 'editor', 'mjml', 'design', 'html', 'status', 'scheduled_at', 'planned_for', 'brevity_score', 'approval_status', 'approval_requested_by', 'approval_requested_at', 'approved_by', 'approved_at', 'approval_fingerprint', 'timezone', 'rate_per_minute', 'track_opens', 'track_clicks', 'ga_tracking', 'ga_title', 'recipients_count', 'sent_count', 'failed_count', 'skipped_count', 'status_reason', 'job_batch_id', 'started_at', 'finished_at', 'last_test_sent_at', 'is_historic', 'mailchimp_id', 'mailchimp_web_id', 'report_summary', 'created_by'])]
 class Campaign extends Model
 {
     use BelongsToOrganization;
@@ -110,6 +112,7 @@ class Campaign extends Model
             'rate_per_minute' => 'integer',
             'track_opens' => 'boolean',
             'track_clicks' => 'boolean',
+            'ga_tracking' => 'boolean',
             'is_historic' => 'boolean',
             'ab_sample_percent' => 'integer',
             'ab_wait_hours' => 'integer',

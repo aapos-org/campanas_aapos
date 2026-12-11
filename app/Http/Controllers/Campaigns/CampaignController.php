@@ -25,6 +25,7 @@ use App\Models\User;
 use App\Services\Ai\BrevityScorer;
 use App\Services\Ai\ContentLint;
 use App\Services\Campaigns\AbTester;
+use App\Services\Campaigns\AnalyticsTagger;
 use App\Services\Campaigns\CampaignApproval;
 use App\Services\Campaigns\CampaignRenderer;
 use App\Services\Campaigns\CampaignSender;
@@ -158,6 +159,8 @@ class CampaignController extends Controller
             'rate_per_minute' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'track_opens' => ['boolean'],
             'track_clicks' => ['boolean'],
+            'ga_tracking' => ['boolean'],
+            'ga_title' => ['nullable', 'string', 'max:100', 'regex:/^[\pL\pN _.\-]+$/u'],
         ], [], [
             'name' => 'nombre', 'subject' => 'asunto', 'preheader' => 'texto de vista previa', 'from_name' => 'nombre del remitente',
             'from_email' => 'correo del remitente', 'reply_to' => 'responder a', 'audience_id' => 'audiencia', 'mail_connection_id' => 'conexión',
@@ -654,6 +657,9 @@ class CampaignController extends Controller
             'rate_per_minute' => $campaign->rate_per_minute,
             'track_opens' => $campaign->track_opens,
             'track_clicks' => $campaign->track_clicks,
+            'ga_tracking' => $campaign->ga_tracking,
+            'ga_title' => $campaign->ga_title,
+            'ga_default_title' => AnalyticsTagger::defaultTitle($campaign->name),
             'failed_count' => $campaign->failed_count,
             'skipped_count' => $campaign->skipped_count,
             'status_reason' => $campaign->status_reason,

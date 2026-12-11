@@ -64,6 +64,8 @@ const form = reactive({
         : '',
     track_opens: props.campaign.track_opens,
     track_clicks: props.campaign.track_clicks,
+    ga_tracking: props.campaign.ga_tracking,
+    ga_title: props.campaign.ga_title ?? '',
 });
 const errors = ref<Record<string, string>>({});
 const audienceSegments = computed(() =>
@@ -118,6 +120,7 @@ const save = (then?: () => void) => {
             ab_wait_hours: form.ab_type ? Number(form.ab_wait_hours) : null,
             variant_b_subject: form.variant_b_subject || null,
             variant_b_from_name: form.variant_b_from_name || null,
+            ga_title: form.ga_title.trim() || null,
         },
         {
             preserveScroll: true,
@@ -421,6 +424,44 @@ const toggleTag = (id: number) => {
                         "
                     />Medir clics en los enlaces</label
                 >
+                <div class="space-y-2">
+                    <label class="flex items-start gap-2 text-sm"
+                        ><Checkbox
+                            class="mt-0.5"
+                            :model-value="form.ga_tracking"
+                            @update:model-value="
+                                (v) => (form.ga_tracking = v === true)
+                            "
+                        /><span
+                            >Seguimiento de Google Analytics
+                            <span class="block text-xs text-muted-foreground"
+                                >Agrega utm_source (la audiencia), utm_medium
+                                (email) y utm_campaign a los enlaces de tu
+                                sitio, para ver en Analytics las visitas que
+                                genera este correo.</span
+                            ></span
+                        ></label
+                    >
+                    <div
+                        v-if="form.ga_tracking"
+                        class="grid gap-1.5 sm:max-w-sm"
+                    >
+                        <Label for="ga-title"
+                            >Título del correo electrónico</Label
+                        >
+                        <Input
+                            id="ga-title"
+                            v-model="form.ga_title"
+                            maxlength="100"
+                            :placeholder="campaign.ga_default_title"
+                        />
+                        <p class="text-xs text-muted-foreground">
+                            Lo verás en Google Analytics como «utm_campaign».
+                            Vacío: {{ campaign.ga_default_title }}.
+                        </p>
+                        <InputError :message="errors.ga_title" />
+                    </div>
+                </div>
             </section>
 
             <div class="flex flex-col-reverse gap-3 sm:flex-row">
