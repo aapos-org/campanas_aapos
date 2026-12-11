@@ -18,7 +18,7 @@ class ContentPreparer
     public function prepare(string $html): string
     {
         // Embedded (base64) images become links to hosted files: email clients do not show them.
-        $clean = $this->sanitizer->sanitize((string) $this->images->extract($html));
+        $clean = $this->sanitizer->sanitize(LinkNormalizer::normalize((string) $this->images->extract($html)));
 
         if ($clean === '') {
             return '';

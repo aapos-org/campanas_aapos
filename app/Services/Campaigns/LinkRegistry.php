@@ -40,7 +40,7 @@ class LinkRegistry
      */
     public function register(Campaign $campaign): array
     {
-        $html = (string) $campaign->html;
+        $html = LinkNormalizer::normalize((string) $campaign->html);
         $organization = Organization::query()->find($campaign->organization_id);
 
         // Links are stored as recipients will get them: with the Google Analytics parameters.
