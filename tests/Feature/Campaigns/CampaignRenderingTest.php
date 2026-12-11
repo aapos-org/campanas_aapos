@@ -60,3 +60,26 @@ it('forces a full page load when opening the visual editor from the app', functi
         ->assertStatus(409)
         ->assertHeader('X-Inertia-Location');
 });
+
+it('serves the social icons MJML lacks and makes app images absolute when sending', function () {
+    foreach (['tiktok', 'whatsapp', 'telegram', 'email'] as $icon) {
+        expect(public_path("images/social/{$icon}.png"))->toBeFile();
+    }
+
+    config(['app.url' => 'https://campanas.example.org/']);
+    ['campaign' => $campaign, 'audience' => $audience] = CampaignTestHelpers::campaignWithSubscribers($this->org, 1);
+    $campaign->update(['html' => '<img src="/images/social/tiktok.png" alt="TikTok"><img src="https://otro.org/images/x.png">']);
+
+    $html = app(CampaignRenderer::class)->render($campaign->fresh(), $this->org, $audience, null, null)->html;
+
+    expect($html)->toContain('src="https://campanas.example.org/images/social/tiktok.png"')
+        ->toContain('src="https://otro.org/images/x.png"');
+});
+
+it('opens the email editor as a full page, outside the Inertia navigation', function () {
+    ['campaign' => $campaign] = CampaignTestHelpers::campaignWithSubscribers($this->org, 1);
+
+    $this->actingAs($this->admin)->get(route('campaigns.content', $campaign), ['X-Inertia' => 'true'])->assertStatus(409);
+    $this->actingAs($this->admin)->get(route('campaigns.content', $campaign))->assertOk()
+        ->assertInertia(fn ($page) => $page->component('campaigns/Content'));
+});

@@ -2,7 +2,7 @@
 import { Check, Copy } from '@lucide/vue';
 import { ref } from 'vue';
 
-defineProps<{ tags: { tag: string; label: string }[] }>();
+defineProps<{ tags: { tag: string; label: string }[]; open?: boolean }>();
 
 const copied = ref<string | null>(null);
 const copy = async (tag: string) => {
@@ -13,7 +13,7 @@ const copy = async (tag: string) => {
 </script>
 
 <template>
-    <details class="rounded-lg border p-3 text-sm">
+    <details class="rounded-lg border p-3 text-sm" :open="open">
         <summary class="cursor-pointer font-medium">
             Variables de personalización
         </summary>
