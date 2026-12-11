@@ -39,6 +39,8 @@ class CampaignSender
         }
 
         $campaign->refresh();
+        // Kept as it is now: renaming or deleting the audience later does not change it.
+        $campaign->forceFill(['sent_to' => $campaign->recipientsDescription()])->saveQuietly();
         $this->links->register($campaign);
 
         foreach ($campaign->variants as $variant) {

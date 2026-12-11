@@ -159,6 +159,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('campaigns/{campaign}/test', [CampaignController::class, 'sendTest'])->middleware('throttle:10,1')->name('campaigns.test');
         Route::post('campaigns/{campaign}/duplicate', [CampaignController::class, 'duplicate'])->name('campaigns.duplicate');
         Route::delete('campaigns/{campaign}', [CampaignController::class, 'destroy'])->name('campaigns.destroy');
+        Route::put('campaigns/{campaign}/name', [CampaignController::class, 'rename'])->name('campaigns.rename');
     });
 
     Route::middleware('permission:'.Permission::CampaignsSend->value)->group(function () {
