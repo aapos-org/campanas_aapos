@@ -22,6 +22,7 @@ class AudienceController extends Controller
     public function index(): Response
     {
         $counts = Subscription::query()
+            ->whereHas('contact')
             ->selectRaw('audience_id, status, count(*) as total')
             ->groupBy('audience_id', 'status')
             ->get()
@@ -100,7 +101,7 @@ class AudienceController extends Controller
                 'tags' => $s->contactOrFail()->tags->map(fn (Tag $t) => ['id' => $t->id, 'name' => $t->name])->values(),
             ]);
 
-        $counts = Subscription::query()->where('audience_id', $audience->id)
+        $counts = Subscription::query()->where('audience_id', $audience->id)->whereHas('contact')
             ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return Inertia::render('audiences/Show', [
@@ -119,6 +120,7 @@ class AudienceController extends Controller
             ],
             'statuses' => ContactStatus::options(),
             'tags' => Tag::query()->orderBy('name')->get(['id', 'name']),
+            'otherAudiences' => Audience::query()->whereKeyNot($audience->id)->orderBy('name')->get(['id', 'name']),
             'canManage' => $request->user()?->can(Permission::ContactsManage->value) ?? false,
         ]);
     }
@@ -140,11 +142,21 @@ class AudienceController extends Controller
         return to_route('audiences.show', $audience);
     }
 
-    public function destroy(Audience $audience, #[CurrentUser] User $user): RedirectResponse
+    public function destroy(Request $request, Audience $audience, #[CurrentUser] User $user): RedirectResponse
     {
+        // Deleting a whole audience is typed, not clicked: the name must be written out.
+        $request->validate([
+            'confirm_name' => ['required', 'string', function (string $attribute, mixed $value, \Closure $fail) use ($audience) {
+                if (trim((string) $value) !== trim($audience->name)) {
+                    $fail('Escribe el nombre exacto de la audiencia para eliminarla.');
+                }
+            }],
+        ], [], ['confirm_name' => 'nombre de la audiencia']);
+
+        $members = Subscription::query()->where('audience_id', $audience->id)->count();
         $audience->delete();
 
-        Audit::record('audiences.deleted', 'Audiencia eliminada', $audience, [], $user);
+        Audit::record('audiences.deleted', 'Audiencia eliminada', $audience, ['contacts' => $members], $user);
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Audiencia eliminada. Los contactos y sus supresiones se conservan.']);
 
         return to_route('audiences.index');

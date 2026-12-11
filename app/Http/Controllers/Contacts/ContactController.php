@@ -21,6 +21,7 @@ use App\Support\Audit;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -242,18 +243,23 @@ class ContactController extends Controller
     public function bulk(Request $request, Audience $audience, #[CurrentUser] User $user): RedirectResponse
     {
         $data = $request->validate([
-            'action' => ['required', Rule::in(['add_tags', 'remove_tags'])],
+            'action' => ['required', Rule::in(['add_tags', 'remove_tags', 'remove', 'delete', 'move'])],
             'contact_ids' => ['required', 'array', 'min:1', 'max:5000'],
             'contact_ids.*' => ['integer'],
-            'tags' => ['required', 'array', 'min:1'],
+            'tags' => ['required_if:action,add_tags,remove_tags', 'array', 'min:1'],
             'tags.*' => ['string', 'max:100'],
-        ], [], ['tags' => 'etiquetas', 'contact_ids' => 'contactos']);
+            'target_audience_id' => ['required_if:action,move', 'nullable', 'integer'],
+        ], [], ['tags' => 'etiquetas', 'contact_ids' => 'contactos', 'target_audience_id' => 'audiencia de destino']);
 
         // Only contacts that belong to this audience (and therefore to this organization).
         $contactIds = Subscription::query()
             ->where('audience_id', $audience->id)
             ->whereIn('contact_id', $data['contact_ids'])
             ->pluck('contact_id');
+
+        if (in_array($data['action'], ['remove', 'delete', 'move'], true)) {
+            return $this->bulkMembership($data, $audience, $contactIds, $user);
+        }
 
         if ($data['action'] === 'add_tags') {
             $this->writer->attachTags($contactIds, $data['tags']);
@@ -269,6 +275,71 @@ class ContactController extends Controller
             'tags' => $data['tags'],
             'contacts' => $contactIds->count(),
         ], $user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return back();
+    }
+
+    /**
+     * Removes contacts from the audience, deletes them, or moves them to another audience
+     * keeping their status and consent record.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  Collection<int, int>  $contactIds
+     */
+    private function bulkMembership(array $data, Audience $audience, Collection $contactIds, User $user): RedirectResponse
+    {
+        $ids = $contactIds->all();
+
+        if ($data['action'] === 'move') {
+            $target = Audience::query()->whereKey((int) $data['target_audience_id'])->whereKeyNot($audience->id)->first();
+
+            if ($target === null) {
+                return back()->withErrors(['target_audience_id' => 'Elige otra audiencia de esta organización.']);
+            }
+
+            [$moved, $already] = DB::transaction(function () use ($audience, $target, $ids): array {
+                $already = Subscription::query()->where('audience_id', $target->id)->whereIn('contact_id', $ids)->pluck('contact_id')->all();
+                $toMove = array_values(array_diff($ids, $already));
+
+                // Same row, new audience: status, dates and consent travel with it.
+                $moved = Subscription::query()->where('audience_id', $audience->id)->whereIn('contact_id', $toMove)
+                    ->update(['audience_id' => $target->id, 'updated_at' => now()]);
+                // Already in the destination: they keep that membership and leave this one.
+                Subscription::query()->where('audience_id', $audience->id)->whereIn('contact_id', $already)->delete();
+
+                return [$moved, count($already)];
+            });
+
+            Audit::record('contacts.bulk_moved', 'Contactos movidos de audiencia', $audience, [
+                'to_audience_id' => $target->id,
+                'to_audience' => $target->name,
+                'contacts' => count($ids),
+                'contact_ids' => $ids,
+            ], $user);
+
+            $message = "{$moved} contactos movidos a «{$target->name}».";
+            if ($already > 0) {
+                $message .= " {$already} ya estaban ahí y solo salieron de esta audiencia.";
+            }
+        } elseif ($data['action'] === 'remove') {
+            $removed = Subscription::query()->where('audience_id', $audience->id)->whereIn('contact_id', $ids)->delete();
+
+            Audit::record('contacts.bulk_removed', 'Contactos quitados de la audiencia', $audience, [
+                'contacts' => $removed,
+                'contact_ids' => $ids,
+            ], $user);
+            $message = "{$removed} contactos quitados de «{$audience->name}». Siguen en sus otras audiencias.";
+        } else {
+            $deleted = Contact::query()->whereIn('id', $ids)->delete();
+
+            Audit::record('contacts.bulk_deleted', 'Contactos eliminados en bloque', $audience, [
+                'contacts' => $deleted,
+                'contact_ids' => $ids,
+            ], $user);
+            $message = "{$deleted} contactos eliminados de todas las audiencias. Si estaban suprimidos, la supresión se conserva.";
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
 

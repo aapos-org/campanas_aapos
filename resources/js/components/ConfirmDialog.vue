@@ -17,8 +17,14 @@ withDefaults(
         confirmLabel?: string;
         destructive?: boolean;
         processing?: boolean;
+        disabled?: boolean;
     }>(),
-    { confirmLabel: 'Confirmar', destructive: false, processing: false },
+    {
+        confirmLabel: 'Confirmar',
+        destructive: false,
+        processing: false,
+        disabled: false,
+    },
 );
 
 const open = defineModel<boolean>('open', { default: false });
@@ -41,7 +47,7 @@ const emit = defineEmits<{ confirm: [] }>();
                 </Button>
                 <Button
                     :variant="destructive ? 'destructive' : 'default'"
-                    :disabled="processing"
+                    :disabled="processing || disabled"
                     @click="emit('confirm')"
                 >
                     <Spinner v-if="processing" />
