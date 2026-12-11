@@ -94,7 +94,27 @@ class InlineImages
             $disk->put($path, $bytes);
         }
 
-        return $disk->url($path);
+        // Relative on purpose: the domain is added when the email is rendered (absolutize), so
+        // images uploaded on localhost or through a tunnel keep working once the address changes.
+        return '/storage/'.$path;
+    }
+
+    /**
+     * Makes the app's own images absolute with the current APP_URL: social icons and uploaded
+     * images saved with a relative path, and uploaded images saved earlier with another domain
+     * (localhost, a tunnel) as long as the file is still on our disk.
+     */
+    public function absolutize(string $html): string
+    {
+        $base = rtrim((string) config('app.url'), '/');
+
+        $html = (string) preg_replace('#(\ssrc\s*=\s*["\'])/(images/|storage/'.self::DIRECTORY.'/)#i', '$1'.$base.'/$2', $html);
+
+        return (string) preg_replace_callback(
+            '#(\ssrc\s*=\s*["\'])https?://[^"\'\s/]+/storage/('.self::DIRECTORY.'/[a-f0-9]{64}\.[a-z0-9]{2,5})(?=["\'])#i',
+            fn (array $m): string => Storage::disk('public')->exists($m[2]) ? $m[1].$base.'/storage/'.$m[2] : $m[0],
+            $html,
+        );
     }
 
     private function store(string $base64): ?string
