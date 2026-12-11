@@ -38,7 +38,11 @@ class PreSendChecklist
         $add('subject', filled($campaign->subject), 'Tiene asunto.', 'Falta el asunto.');
         $add('preheader', filled($campaign->preheader), 'Tiene texto de vista previa.', 'Sin texto de vista previa (recomendado).', 'warning');
         $add('content', filled(strip_tags((string) $campaign->html)), 'Tiene contenido.', 'El contenido está vacío.');
-        $add('audience', $campaign->audience_id !== null, 'Audiencia elegida.', 'Elige una audiencia.');
+        if ($campaign->usesPastedRecipients()) {
+            $add('audience', $campaign->pastedEmails() !== [], 'Destinatarios pegados: '.count($campaign->pastedEmails()).' correos (no se guardan como contactos).', 'Pega los correos de los destinatarios.');
+        } else {
+            $add('audience', $campaign->audience_id !== null, 'Audiencia elegida.', 'Elige una audiencia.');
+        }
         $add('address', filled($organization->physical_address), 'La dirección física de la organización aparecerá en el pie.', 'Falta la dirección física de la organización (obligatoria en el pie).');
         $add('unsubscribe', true, 'Se incluye el enlace de baja y la baja en un clic (List-Unsubscribe).', '');
 
@@ -48,7 +52,11 @@ class PreSendChecklist
             $connection === null ? 'Elige una conexión de envío.' : "La conexión «{$connection->name}» no está verificada o tiene errores.");
 
         $recipients = $this->freezer->estimate($campaign);
-        $add('recipients', $recipients > 0, "Se enviará a {$recipients} contactos suscritos (sin suprimidos).", 'No hay contactos suscritos que cumplan los filtros.');
+        if ($campaign->usesPastedRecipients()) {
+            $add('recipients', $recipients > 0, "Se enviará a {$recipients} correos pegados (sin los que se dieron de baja o rebotaron).", 'Ninguno de los correos pegados puede recibirla: todos se dieron de baja, rebotaron o se quejaron.');
+        } else {
+            $add('recipients', $recipients > 0, "Se enviará a {$recipients} contactos suscritos (sin suprimidos).", 'No hay contactos suscritos que cumplan los filtros.');
+        }
 
         if ($connection !== null && $connection->daily_limit !== null) {
             $remaining = (int) $this->quota->remainingToday($connection);

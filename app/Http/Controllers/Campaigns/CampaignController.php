@@ -129,6 +129,38 @@ class CampaignController extends Controller
     }
 
     /**
+     * «ana@x.org, Luis <luis@y.org>; …» → unique, normalized addresses. Only validated when the
+     * campaign goes to pasted recipients; otherwise the list is just kept.
+     *
+     * @return list<string>|null
+     */
+    private function pastedEmails(string $input, bool $required): ?array
+    {
+        preg_match_all('/[^\s,;<>"\'()]+@[^\s,;<>"\'()]+/u', $input, $matches);
+        $emails = array_values(array_unique(array_map(fn (string $e) => Contact::normalizeEmail(rtrim($e, '.')), $matches[0])));
+
+        if (! $required) {
+            return $emails === [] ? null : array_slice($emails, 0, Campaign::PASTED_MAX);
+        }
+
+        $invalid = array_values(array_filter($emails, fn (string $e) => filter_var($e, FILTER_VALIDATE_EMAIL) === false));
+
+        if ($emails === []) {
+            throw ValidationException::withMessages(['pasted_emails' => 'Pega al menos un correo.']);
+        }
+
+        if ($invalid !== []) {
+            throw ValidationException::withMessages(['pasted_emails' => 'Correos no válidos: '.implode(', ', array_slice($invalid, 0, 5)).(count($invalid) > 5 ? '…' : '').'.']);
+        }
+
+        if (count($emails) > Campaign::PASTED_MAX) {
+            throw ValidationException::withMessages(['pasted_emails' => 'Se pueden pegar hasta '.number_format(Campaign::PASTED_MAX).' correos; para más, impórtalos a una audiencia.']);
+        }
+
+        return $emails;
+    }
+
+    /**
      * What the summary page needs to edit each section in place.
      *
      * @return array<string, mixed>
@@ -156,6 +188,8 @@ class CampaignController extends Controller
             'from_email' => ['nullable', 'email:rfc', 'max:255'],
             'reply_to' => ['nullable', 'email:rfc', 'max:255'],
             'audience_id' => ['nullable', 'integer', Rule::exists('audiences', 'id')->where('organization_id', $user->organization_id)->whereNull('deleted_at')],
+            'recipient_source' => ['nullable', Rule::in(['audience', 'pasted'])],
+            'pasted_emails' => ['nullable', 'string', 'max:100000'],
             'tag_ids' => ['array'],
             'tag_ids.*' => ['integer', Rule::exists('tags', 'id')->where('organization_id', $user->organization_id)],
             'segment_id' => ['nullable', 'integer', Rule::exists('segments', 'id')->where('organization_id', $user->organization_id)->where('audience_id', (int) $request->input('audience_id'))],
@@ -177,6 +211,11 @@ class CampaignController extends Controller
             'segment_id' => 'segmento', 'ab_sample_percent' => 'porcentaje de la muestra', 'ab_metric' => 'criterio ganador',
             'ab_wait_hours' => 'horas de espera', 'variant_b_subject' => 'asunto de la versión B', 'variant_b_from_name' => 'remitente de la versión B',
         ]);
+
+        $data['recipient_source'] = $campaign->isAutomation() ? 'audience' : ($data['recipient_source'] ?? $campaign->recipient_source);
+        $data['pasted_emails'] = array_key_exists('pasted_emails', $data)
+            ? $this->pastedEmails((string) $data['pasted_emails'], $data['recipient_source'] === 'pasted')
+            : $campaign->pasted_emails;
 
         $ab = $data['ab_type'] ?? null;
         $campaign->update([
@@ -686,6 +725,8 @@ class CampaignController extends Controller
             'kind' => $campaign->kind,
             'segment_id' => $campaign->segment_id,
             'segment' => $campaign->segment?->name,
+            'recipient_source' => $campaign->recipient_source,
+            'pasted_emails' => $campaign->pastedEmails(),
             'ab_type' => $campaign->ab_type,
             'ab_sample_percent' => $campaign->ab_sample_percent,
             'ab_metric' => $campaign->ab_metric,

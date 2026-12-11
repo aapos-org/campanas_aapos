@@ -61,7 +61,9 @@ class AnalyticsTagger
      */
     public static function parameters(Campaign $campaign): array
     {
-        $audience = $campaign->sent_to['audience'] ?? $campaign->audience->name ?? 'campanas';
+        $audience = $campaign->usesPastedRecipients()
+            ? Campaign::PASTED_LABEL
+            : $campaign->sent_to['audience'] ?? $campaign->audience->name ?? 'campanas';
 
         return [
             'utm_source' => (string) $audience,

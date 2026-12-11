@@ -53,6 +53,8 @@ export type CampaignDetail = CampaignSummary & {
     kind: 'regular' | 'automation';
     segment_id: number | null;
     segment: string | null;
+    recipient_source: 'audience' | 'pasted';
+    pasted_emails: string[];
     ab_type: 'subject' | 'from_name' | 'content' | null;
     ab_sample_percent: number | null;
     ab_metric: 'opens' | 'clicks' | null;

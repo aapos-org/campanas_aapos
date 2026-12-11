@@ -24,6 +24,12 @@ class TrackingLinks
         ]);
     }
 
+    /** Unsubscribe link of a pasted recipient (no contact): suppresses the address. */
+    public function unsubscribeUrl(CampaignRecipient $recipient): string
+    {
+        return route('track.unsubscribe', ['token' => $recipient->token, 'signature' => $this->sign($recipient->token, 'unsubscribe')]);
+    }
+
     public function valid(string $token, string $purpose, string $signature): bool
     {
         return hash_equals($this->sign($token, $purpose), $signature);

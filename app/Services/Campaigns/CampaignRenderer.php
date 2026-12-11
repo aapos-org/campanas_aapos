@@ -47,10 +47,17 @@ class CampaignRenderer
      */
     public function render(Campaign $campaign, Organization $organization, ?Audience $audience, ?CampaignRecipient $recipient, ?Contact $contact): RenderedEmail
     {
-        $unsubscribeUrl = $contact !== null && $audience !== null ? $this->links->unsubscribe($contact, $audience) : '#vista-previa';
-        $preferencesUrl = $contact !== null ? $this->links->preferences($contact) : '#vista-previa';
+        // Pasted recipients have no contact: their link suppresses the address.
+        $pasted = $contact === null && $recipient !== null && $recipient->contact_id === null && $campaign->usesPastedRecipients();
 
-        $values = $this->values($organization, $audience, $contact) + [
+        if ($pasted) {
+            $unsubscribeUrl = $preferencesUrl = $this->tracking->unsubscribeUrl($recipient);
+        } else {
+            $unsubscribeUrl = $contact !== null && $audience !== null ? $this->links->unsubscribe($contact, $audience) : '#vista-previa';
+            $preferencesUrl = $contact !== null ? $this->links->preferences($contact) : '#vista-previa';
+        }
+
+        $values = $this->values($organization, $audience, $contact, $pasted ? $recipient->email : null) + [
             'enlace_baja' => $unsubscribeUrl,
             'unsubscribe_url' => $unsubscribeUrl,
             'preferencias' => $preferencesUrl,
@@ -84,7 +91,7 @@ class CampaignRenderer
         }
 
         $headers = [];
-        if ($contact !== null && $audience !== null) {
+        if ($pasted || ($contact !== null && $audience !== null)) {
             $headers['List-Unsubscribe'] = '<'.$unsubscribeUrl.'>';
             $headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
         }
@@ -122,15 +129,20 @@ class CampaignRenderer
     }
 
     /**
+     * @param  string|null  $pastedEmail  address of a pasted recipient (no contact data, no samples)
      * @return array<string, string|null>
      */
-    private function values(Organization $organization, ?Audience $audience, ?Contact $contact): array
+    private function values(Organization $organization, ?Audience $audience, ?Contact $contact, ?string $pastedEmail = null): array
     {
         $values = [
             'direccion_fisica' => (string) $organization->physical_address,
             'nombre_organizacion' => $organization->name,
             'recordatorio_permiso' => (string) ($audience->permission_reminder ?? ''),
         ];
+
+        if ($contact === null && $pastedEmail !== null) {
+            return $values + ['first_name' => '', 'last_name' => '', 'email' => $pastedEmail, 'phone' => ''];
+        }
 
         if ($contact === null) {
             return $values + ['first_name' => 'Nombre', 'last_name' => 'Apellido', 'email' => 'correo@ejemplo.com', 'phone' => ''];

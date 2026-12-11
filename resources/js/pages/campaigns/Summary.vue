@@ -90,6 +90,8 @@ const fromProps = () => {
         from_name: c.from_name ?? '',
         from_email: c.from_email ?? '',
         reply_to: c.reply_to ?? '',
+        recipient_source: c.recipient_source,
+        pasted_emails: c.pasted_emails.join('\n'),
         audience_id: c.audience_id ? String(c.audience_id) : '',
         tag_ids: [...c.tag_ids],
         segment_id: c.segment_id ? String(c.segment_id) : '',
@@ -220,6 +222,16 @@ const fromDomainMismatch = computed(() => {
     return !!a && !!b && a !== b;
 });
 
+const pastedCount = computed(
+    () =>
+        new Set(
+            (
+                form.pasted_emails.match(/[^\s,;<>"'()]+@[^\s,;<>"'()]+/g) ?? []
+            ).map((e) => e.toLowerCase()),
+        ).size,
+);
+const pasted = computed(() => props.campaign.recipient_source === 'pasted');
+
 // ---- Summaries shown when a section is closed. ----
 const check = (key: string) => props.checks.find((c) => c.key === key);
 const recipients = computed(() => check('recipients'));
@@ -300,7 +312,22 @@ const removeSchedule = () =>
                     @save="save"
                 >
                     <template #summary>
-                        <p class="text-foreground">
+                        <template v-if="pasted">
+                            <p class="text-foreground">
+                                Destinatarios pegados:
+                                {{ campaign.pasted_emails.length }} correos
+                            </p>
+                            <p class="truncate">
+                                {{
+                                    campaign.pasted_emails
+                                        .slice(0, 3)
+                                        .join(', ')
+                                }}{{
+                                    campaign.pasted_emails.length > 3 ? '…' : ''
+                                }}
+                            </p>
+                        </template>
+                        <p v-else class="text-foreground">
                             {{ campaign.audience ?? 'Sin audiencia' }}
                             <template v-if="campaign.segment">
                                 · Segmento: {{ campaign.segment }}</template
@@ -312,72 +339,122 @@ const removeSchedule = () =>
                         <p>{{ recipients?.message }}</p>
                     </template>
                     <template #form>
-                        <div class="grid gap-1.5 sm:max-w-sm">
-                            <Label for="audience">Audiencia</Label>
-                            <NativeSelect
-                                id="audience"
-                                v-model="form.audience_id"
+                        <fieldset class="flex flex-wrap gap-4 text-sm">
+                            <legend class="sr-only">A quién se envía</legend>
+                            <label class="flex items-center gap-2"
+                                ><input
+                                    v-model="form.recipient_source"
+                                    type="radio"
+                                    value="audience"
+                                    class="size-4"
+                                />Una audiencia</label
                             >
-                                <option value="">— Elige —</option>
-                                <option
-                                    v-for="a in options.audiences"
-                                    :key="a.id"
-                                    :value="String(a.id)"
-                                >
-                                    {{ a.name }}
-                                </option>
-                            </NativeSelect>
-                            <InputError :message="errors.audience_id" />
-                        </div>
-                        <div
-                            v-if="audienceSegments.length"
-                            class="grid gap-1.5 sm:max-w-sm"
-                        >
-                            <Label for="segment">Segmento (opcional)</Label>
-                            <NativeSelect
-                                id="segment"
-                                v-model="form.segment_id"
+                            <label class="flex items-center gap-2"
+                                ><input
+                                    v-model="form.recipient_source"
+                                    type="radio"
+                                    value="pasted"
+                                    class="size-4"
+                                />Pegar correos</label
                             >
-                                <option value="">Toda la audiencia</option>
-                                <option
-                                    v-for="sg in audienceSegments"
-                                    :key="sg.id"
-                                    :value="String(sg.id)"
-                                >
-                                    {{ sg.name }}
-                                </option>
-                            </NativeSelect>
-                            <InputError :message="errors.segment_id" />
-                        </div>
-                        <fieldset v-if="options.tags.length" class="grid gap-2">
-                            <legend class="text-sm font-medium">
-                                Solo contactos con alguna de estas etiquetas
-                                (opcional)
-                            </legend>
-                            <div
-                                class="flex max-h-48 flex-wrap gap-2 overflow-y-auto"
-                            >
-                                <button
-                                    v-for="t in options.tags"
-                                    :key="t.id"
-                                    type="button"
-                                    :aria-pressed="form.tag_ids.includes(t.id)"
-                                    :class="[
-                                        'rounded-full border px-3 py-1 text-sm',
-                                        form.tag_ids.includes(t.id)
-                                            ? 'border-primary bg-primary text-primary-foreground'
-                                            : 'hover:bg-muted',
-                                    ]"
-                                    @click="toggleTag(t.id)"
-                                >
-                                    {{ t.name }}
-                                </button>
-                            </div>
                         </fieldset>
-                        <p class="text-sm text-muted-foreground">
-                            Solo reciben la campaña los contactos suscritos. Las
-                            bajas, rebotes y quejas se excluyen siempre.
-                        </p>
+                        <div
+                            v-if="form.recipient_source === 'pasted'"
+                            class="grid gap-1.5"
+                        >
+                            <Label for="pasted"
+                                >Correos de los destinatarios</Label
+                            >
+                            <textarea
+                                id="pasted"
+                                v-model="form.pasted_emails"
+                                rows="6"
+                                class="w-full rounded-md border bg-transparent px-3 py-2 font-mono text-sm shadow-xs focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                placeholder="ana@ejemplo.org, luis@ejemplo.org"
+                            />
+                            <p class="text-xs text-muted-foreground">
+                                {{ pastedCount }} correos · Separados por comas,
+                                punto y coma o saltos de línea. Hasta 1,000. No
+                                se guardan como contactos; si alguien se da de
+                                baja, no vuelve a recibir correos de la
+                                organización. Se omiten los que ya se dieron de
+                                baja, rebotaron o se quejaron.
+                            </p>
+                            <InputError :message="errors.pasted_emails" />
+                        </div>
+                        <template v-else>
+                            <div class="grid gap-1.5 sm:max-w-sm">
+                                <Label for="audience">Audiencia</Label>
+                                <NativeSelect
+                                    id="audience"
+                                    v-model="form.audience_id"
+                                >
+                                    <option value="">— Elige —</option>
+                                    <option
+                                        v-for="a in options.audiences"
+                                        :key="a.id"
+                                        :value="String(a.id)"
+                                    >
+                                        {{ a.name }}
+                                    </option>
+                                </NativeSelect>
+                                <InputError :message="errors.audience_id" />
+                            </div>
+                            <div
+                                v-if="audienceSegments.length"
+                                class="grid gap-1.5 sm:max-w-sm"
+                            >
+                                <Label for="segment">Segmento (opcional)</Label>
+                                <NativeSelect
+                                    id="segment"
+                                    v-model="form.segment_id"
+                                >
+                                    <option value="">Toda la audiencia</option>
+                                    <option
+                                        v-for="sg in audienceSegments"
+                                        :key="sg.id"
+                                        :value="String(sg.id)"
+                                    >
+                                        {{ sg.name }}
+                                    </option>
+                                </NativeSelect>
+                                <InputError :message="errors.segment_id" />
+                            </div>
+                            <fieldset
+                                v-if="options.tags.length"
+                                class="grid gap-2"
+                            >
+                                <legend class="text-sm font-medium">
+                                    Solo contactos con alguna de estas etiquetas
+                                    (opcional)
+                                </legend>
+                                <div
+                                    class="flex max-h-48 flex-wrap gap-2 overflow-y-auto"
+                                >
+                                    <button
+                                        v-for="t in options.tags"
+                                        :key="t.id"
+                                        type="button"
+                                        :aria-pressed="
+                                            form.tag_ids.includes(t.id)
+                                        "
+                                        :class="[
+                                            'rounded-full border px-3 py-1 text-sm',
+                                            form.tag_ids.includes(t.id)
+                                                ? 'border-primary bg-primary text-primary-foreground'
+                                                : 'hover:bg-muted',
+                                        ]"
+                                        @click="toggleTag(t.id)"
+                                    >
+                                        {{ t.name }}
+                                    </button>
+                                </div>
+                            </fieldset>
+                            <p class="text-sm text-muted-foreground">
+                                Solo reciben la campaña los contactos suscritos.
+                                Las bajas, rebotes y quejas se excluyen siempre.
+                            </p>
+                        </template>
                     </template>
                 </SummarySection>
 
