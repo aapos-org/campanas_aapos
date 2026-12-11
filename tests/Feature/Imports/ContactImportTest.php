@@ -199,6 +199,18 @@ it('suggests a column mapping from Spanish and Mailchimp headers', function () {
         ->assertInertia(fn ($page) => $page->where('suggested', ['email', 'first_name', 'last_name', 'phone', 'field:birthday', 'ignore']));
 });
 
+it('recognizes Google Workspace headers with notes and tells custom twins apart', function () {
+    MergeField::query()->create(['key' => 'correo_electronico', 'label' => 'Correo Electronico', 'type' => FieldType::Text, 'position' => 9]);
+    $batch = uploadCsv($this, "First Name [Required],Last Name [Required],Email Address [Required],Status [READ ONLY]\nAllan,Flores\t,aflores@example.org,Active\n");
+
+    $this->actingAs($this->admin)->get(route('imports.map', $batch))
+        ->assertInertia(fn ($page) => $page->where('suggested', ['first_name', 'last_name', 'email', 'ignore'])
+            ->where('targets', fn ($targets) => collect($targets)->contains('label', 'Correo Electronico (campo personalizado, no es el «Correo electrónico» del contacto)')));
+
+    startImport($this, $batch, ['mapping' => ['0' => 'first_name', '1' => 'last_name', '2' => 'email', '3' => 'ignore']]);
+    expect(Contact::query()->where('email', 'aflores@example.org')->first())->first_name->toBe('Allan')->last_name->toBe('Flores');
+});
+
 it('produces a downloadable error report escaping spreadsheet formulas', function () {
     $batch = startImport($this, uploadCsv($this, "email,nombre,tel,cumple,tags\n=HYPERLINK(\"http://x\"),Mal,,,\n"));
 

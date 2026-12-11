@@ -123,7 +123,9 @@ const submit = () => {
                 v-if="!hasEmail"
                 class="text-sm text-amber-700 dark:text-amber-400"
             >
-                Elige exactamente una columna como «Correo electrónico».
+                Elige «Correo electrónico (obligatorio)» en la columna que tiene
+                los correos, y solo en una. Los campos personalizados no sirven
+                como correo del contacto.
             </p>
         </section>
 

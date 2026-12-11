@@ -228,15 +228,29 @@ class ImportController extends Controller
     {
         $targets = [
             ['value' => 'ignore', 'label' => '— No importar —'],
-            ['value' => 'email', 'label' => 'Correo electrónico'],
+            ['value' => 'email', 'label' => 'Correo electrónico (obligatorio)'],
             ['value' => 'first_name', 'label' => 'Nombre'],
             ['value' => 'last_name', 'label' => 'Apellido'],
             ['value' => 'phone', 'label' => 'Teléfono'],
             ['value' => 'tags', 'label' => 'Etiquetas (separadas por comas)'],
         ];
 
+        // Custom fields named like a contact field (e.g. «Correo Electronico», from Mailchimp)
+        // only store extra data: say so, so they are not taken for the contact's own field.
+        $system = [];
+        foreach (self::ALIASES as $target => $names) {
+            foreach ($names as $name) {
+                $system[$name] = $target;
+            }
+        }
+        $systemLabels = array_column($targets, 'label', 'value');
+
         foreach ($fields as $field) {
-            $targets[] = ['value' => 'field:'.$field->key, 'label' => $field->label.' (campo personalizado)'];
+            $twin = $system[$this->slug($field->label)] ?? $system[$this->slug($field->key)] ?? null;
+            $label = $twin !== null && $twin !== 'tags'
+                ? $field->label.' (campo personalizado, no es el «'.Str::before($systemLabels[$twin], ' (').'» del contacto)'
+                : $field->label.' (campo personalizado)';
+            $targets[] = ['value' => 'field:'.$field->key, 'label' => $label];
         }
 
         return $targets;
@@ -251,13 +265,7 @@ class ImportController extends Controller
      */
     private function suggestMapping(array $headers, iterable $fields): array
     {
-        $aliases = [
-            'email' => ['email', 'e-mail', 'correo', 'correo electronico', 'email address', 'direccion de correo', 'mail'],
-            'first_name' => ['nombre', 'nombres', 'first name', 'firstname', 'fname'],
-            'last_name' => ['apellido', 'apellidos', 'last name', 'lastname', 'lname'],
-            'phone' => ['telefono', 'tel', 'celular', 'movil', 'phone', 'phone number', 'whatsapp'],
-            'tags' => ['etiquetas', 'etiqueta', 'tags'],
-        ];
+        $aliases = self::ALIASES;
 
         foreach ($fields as $field) {
             $aliases['field:'.$field->key] = array_filter([$this->slug($field->label), $this->slug($field->key), $field->mailchimp_tag ? $this->slug($field->mailchimp_tag) : null]);
@@ -283,8 +291,22 @@ class ImportController extends Controller
         return $suggested;
     }
 
+    /**
+     * Header names of the contact's own fields (already slugged).
+     */
+    private const array ALIASES = [
+        'email' => ['email', 'e mail', 'correo', 'correo electronico', 'email address', 'e mail address', 'direccion de correo', 'direccion de correo electronico', 'mail'],
+        'first_name' => ['nombre', 'nombres', 'first name', 'firstname', 'fname', 'given name'],
+        'last_name' => ['apellido', 'apellidos', 'last name', 'lastname', 'lname', 'surname', 'family name'],
+        'phone' => ['telefono', 'tel', 'celular', 'movil', 'phone', 'phone number', 'whatsapp'],
+        'tags' => ['etiquetas', 'etiqueta', 'tags'],
+    ];
+
+    /** «Email Address [Required]» → «email address»: notes in brackets are ignored. */
     private function slug(string $value): string
     {
+        $value = (string) preg_replace('/\[[^\]]*\]|\([^)]*\)/', ' ', $value);
+
         return trim((string) preg_replace('/[^a-z0-9]+/', ' ', mb_strtolower(Str::ascii($value))));
     }
 
