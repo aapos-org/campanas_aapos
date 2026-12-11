@@ -252,6 +252,7 @@ class AutomationController extends Controller
         });
 
         Audit::record('automations.deleted', 'Automatización eliminada', $automation, [], $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Automatización eliminada.']);
 
         return to_route('automations.index');
     }

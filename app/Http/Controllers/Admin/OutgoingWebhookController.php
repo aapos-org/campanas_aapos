@@ -87,6 +87,7 @@ class OutgoingWebhookController extends Controller
     {
         $endpoint->delete();
         Audit::record('webhooks.endpoint_deleted', 'Webhook saliente eliminado', $endpoint, ['url' => $endpoint->url], $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Webhook eliminado.']);
 
         return back();
     }

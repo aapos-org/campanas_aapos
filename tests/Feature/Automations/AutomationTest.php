@@ -201,3 +201,12 @@ it('keeps automation emails out of the campaign list and shows the flow report',
     $this->actingAs($this->admin)->get(route('automations.show', $automation))
         ->assertOk()->assertInertia(fn ($page) => $page->component('automations/Show')->has('steps', 1)->where('steps.0.label', '1. Enviar «Bienvenido»'));
 });
+
+it('confirms with a message when a draft automation is deleted', function () {
+    $this->actingAs($this->admin)->post(route('automations.store'), ['name' => 'Borrador', 'audience_id' => $this->audience->id, 'trigger_type' => 'subscribed']);
+    $automation = Automation::query()->latest('id')->firstOrFail();
+
+    $this->actingAs($this->admin)->delete(route('automations.destroy', $automation))
+        ->assertRedirect(route('automations.index'))
+        ->assertInertiaFlash('toast.message', 'Automatización eliminada.');
+});
