@@ -39,6 +39,7 @@ class CampaignRenderer
         private readonly TrackingLinks $tracking,
         private readonly MimeMessageBuilder $mime,
         private readonly InlineImages $images,
+        private readonly AnalyticsTagger $analytics,
     ) {}
 
     /**
@@ -58,6 +59,7 @@ class CampaignRenderer
 
         // Content saved before images were hosted may still embed them in base64.
         $html = (string) $this->images->extract($campaign->html);
+        $html = $this->analytics->tag($html, $campaign, $organization);
 
         if ($recipient !== null && $campaign->track_clicks) {
             $html = $this->rewriteLinks($html, $recipient);

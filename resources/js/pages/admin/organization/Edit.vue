@@ -23,7 +23,9 @@ const props = defineProps<{
             daily_sends_per_connection: number | null;
         };
         require_approval: boolean;
+        analytics_domains: string;
     };
+    analyticsDefault: string;
     timezones: string[];
     approvers: string[];
 }>();
@@ -39,6 +41,7 @@ const form = useForm({
     default_from_email: props.organization.default_from_email ?? '',
     timezone: props.organization.timezone,
     require_approval: props.organization.require_approval,
+    analytics_domains: props.organization.analytics_domains,
     // Inputs hold strings; empty = no limit.
     limits: Object.fromEntries(
         Object.entries(props.organization.limits).map(([k, v]) => [
@@ -185,6 +188,36 @@ const limitFields = [
                 El permiso se da en Usuarios (los administradores ya lo tienen).
             </p>
             <InputError :message="form.errors.require_approval" />
+        </section>
+
+        <section class="grid gap-4" aria-labelledby="s-analytics">
+            <div class="space-y-1">
+                <h2 id="s-analytics" class="text-base font-semibold">
+                    Google Analytics
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    Las campañas con «Seguimiento de Google Analytics» agregan
+                    los parámetros UTM solo a los enlaces de estos sitios (y sus
+                    subdominios). Los enlaces a otros sitios no cambian.
+                </p>
+            </div>
+            <div class="grid gap-1.5">
+                <Label for="analytics-domains">Dominios de tus sitios</Label>
+                <Input
+                    id="analytics-domains"
+                    v-model="form.analytics_domains"
+                    :placeholder="analyticsDefault || 'amigosproobras.org'"
+                />
+                <p class="text-xs text-muted-foreground">
+                    Separados por comas.
+                    <template v-if="analyticsDefault"
+                        >Vacío: el dominio del remitente ({{
+                            analyticsDefault
+                        }}).</template
+                    >
+                </p>
+                <InputError :message="form.errors.analytics_domains" />
+            </div>
         </section>
 
         <section class="grid gap-4" aria-labelledby="s-limits">

@@ -4,6 +4,7 @@ namespace App\Services\Campaigns;
 
 use App\Models\Campaign;
 use App\Models\CampaignLink;
+use App\Models\Organization;
 
 /**
  * Extracts the trackable links of a campaign (http/https, excluding our own system links)
@@ -11,6 +12,8 @@ use App\Models\CampaignLink;
  */
 class LinkRegistry
 {
+    public function __construct(private readonly AnalyticsTagger $analytics) {}
+
     /**
      * @return array<string, string> hash => url
      */
@@ -37,7 +40,15 @@ class LinkRegistry
      */
     public function register(Campaign $campaign): array
     {
-        $links = $this->extract((string) $campaign->html);
+        $html = (string) $campaign->html;
+        $organization = Organization::query()->find($campaign->organization_id);
+
+        // Links are stored as recipients will get them: with the Google Analytics parameters.
+        if ($organization !== null) {
+            $html = $this->analytics->tag($html, $campaign, $organization);
+        }
+
+        $links = $this->extract($html);
         $position = 0;
 
         foreach ($links as $hash => $url) {
