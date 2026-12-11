@@ -65,7 +65,7 @@ class CampaignRenderer
         ];
 
         // Content saved before images were hosted may still embed them in base64.
-        $html = (string) $this->images->extract($campaign->html);
+        $html = LinkNormalizer::normalize((string) $this->images->extract($campaign->html));
         $html = $this->analytics->tag($html, $campaign, $organization);
         // Images served by the app (social icons, uploads) get the current public address.
         $html = $this->images->absolutize($html);
