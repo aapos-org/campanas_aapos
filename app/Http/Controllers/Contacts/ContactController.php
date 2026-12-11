@@ -76,7 +76,8 @@ class ContactController extends Controller
 
     public function show(Request $request, Contact $contact): Response
     {
-        $contact->load(['tags:id,name', 'subscriptions.audience:id,name']);
+        // Memberships of deleted audiences are not shown: they can no longer be managed.
+        $contact->load(['tags:id,name', 'subscriptions' => fn ($q) => $q->whereHas('audience')->with('audience:id,name')]);
         $fieldDefinitions = $this->fieldDefinitions();
 
         $activity = AuditLog::query()
@@ -219,7 +220,11 @@ class ContactController extends Controller
         $status = ContactStatus::from($data['status']);
         $previous = $subscription->status;
         $contact = $subscription->contact()->firstOrFail();
-        $audience = $subscription->audience()->firstOrFail();
+        $audience = $subscription->audience()->first();
+
+        if ($audience === null) {
+            return back()->withErrors(['status' => 'Esta suscripción es de una audiencia eliminada y ya no se puede cambiar.']);
+        }
 
         $this->subscriptions->setStatus($contact, $audience, $status, $status === ContactStatus::Subscribed ? [
             'source' => filled($data['consent_detail'] ?? null) ? 'manual' : null,
