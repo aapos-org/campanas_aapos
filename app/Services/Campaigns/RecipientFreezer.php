@@ -19,6 +19,10 @@ class RecipientFreezer
 
     public function freeze(Campaign $campaign): int
     {
+        if ($campaign->usesPastedRecipients()) {
+            return $this->freezePasted($campaign);
+        }
+
         $select = $this->eligible($campaign)->selectRaw(
             "c.organization_id, ?, c.id, ac.id, c.email, 'pending', 0, md5(random()::text || clock_timestamp()::text || c.id::text), now(), now()",
             [$campaign->id],
@@ -41,7 +45,62 @@ class RecipientFreezer
      */
     public function estimate(Campaign $campaign): int
     {
+        if ($campaign->usesPastedRecipients()) {
+            return count($this->deliverablePasted($campaign));
+        }
+
         return $campaign->audience_id === null ? 0 : $this->eligible($campaign)->count();
+    }
+
+    /**
+     * Pasted addresses are sent to without saving them as contacts (contact_id null); global
+     * suppressions (unsubscribed from everything, bounced, complained) still apply.
+     */
+    private function freezePasted(Campaign $campaign): int
+    {
+        $now = now();
+
+        foreach (array_chunk($this->deliverablePasted($campaign), 500) as $chunk) {
+            // ON CONFLICT DO NOTHING: the partial unique index (campaign_id, email) protects re-runs.
+            DB::table('campaign_recipients')->insertOrIgnore(array_map(fn (string $email) => [
+                'organization_id' => $campaign->organization_id,
+                'campaign_id' => $campaign->id,
+                'contact_id' => null,
+                'subscription_id' => null,
+                'email' => $email,
+                'status' => 'pending',
+                'attempts' => 0,
+                'token' => bin2hex(random_bytes(16)),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], $chunk));
+        }
+
+        $count = DB::table('campaign_recipients')->where('campaign_id', $campaign->id)->count();
+        $campaign->forceFill(['recipients_count' => $count])->save();
+
+        return $count;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function deliverablePasted(Campaign $campaign): array
+    {
+        $emails = $campaign->pastedEmails();
+
+        if ($emails === []) {
+            return [];
+        }
+
+        $suppressed = DB::table('suppressions')
+            ->where('organization_id', $campaign->organization_id)
+            ->whereNull('audience_id')
+            ->whereIn('email', $emails)
+            ->pluck('email')
+            ->all();
+
+        return array_values(array_diff($emails, $suppressed));
     }
 
     private function eligible(Campaign $campaign): Builder

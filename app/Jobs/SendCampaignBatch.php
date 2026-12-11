@@ -117,9 +117,11 @@ class SendCampaignBatch implements ShouldQueue
                 $contact = $recipient->contact;
 
                 // The person may have unsubscribed or bounced after the list was frozen.
-                $stillSubscribed = $contact !== null
-                    && Subscription::query()->whereKey($recipient->subscription_id)->toBase()->value('status') === ContactStatus::Subscribed->value
-                    && ! $suppressions->isSuppressed($contact->email, $campaign->audience_id);
+                $stillSubscribed = $recipient->contact_id === null && $campaign->usesPastedRecipients()
+                    ? ! $suppressions->isSuppressed($recipient->email)
+                    : $contact !== null
+                        && Subscription::query()->whereKey($recipient->subscription_id)->toBase()->value('status') === ContactStatus::Subscribed->value
+                        && ! $suppressions->isSuppressed($contact->email, $campaign->audience_id);
 
                 if (! $stillSubscribed) {
                     $this->finishRecipient($recipient, RecipientStatus::Skipped, 'Ya no está suscrito');
@@ -177,7 +179,7 @@ class SendCampaignBatch implements ShouldQueue
                         fromEmail: $campaign->from_email ?: $connection->from_email,
                         fromName: $version->from_name ?: $connection->from_name,
                         to: $recipient->email,
-                        toName: $contact->full_name ?: null,
+                        toName: $contact?->full_name ?: null,
                         subject: $email->subject,
                         html: $email->html,
                         text: $email->text,

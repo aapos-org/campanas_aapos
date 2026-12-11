@@ -69,6 +69,12 @@ Route::middleware(['signed', 'throttle:30,1'])->whereNumber(['contact', 'audienc
     Route::post('baja/{contact}/{audience}/{hash}', [PreferencesController::class, 'unsubscribe'])->name('unsubscribe.store');
 });
 
+// Unsubscribe of a pasted recipient (signed; one-click POST without CSRF, like baja/*).
+Route::match(['get', 'post'], 'baja/d/{token}/{signature}', [TrackingController::class, 'unsubscribe'])
+    ->where(['token' => '[a-f0-9]{32}', 'signature' => '[a-f0-9]{24}'])
+    ->middleware('throttle:30,1')
+    ->name('track.unsubscribe');
+
 // Open pixel and click tracking (signed; target read from campaign_links).
 Route::get('t/o/{token}/{signature}.gif', [TrackingController::class, 'open'])
     ->where(['token' => '[a-f0-9]{32}', 'signature' => '[a-f0-9]{24}'])

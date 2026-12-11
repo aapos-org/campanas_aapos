@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\PublicSite;
 
 use App\Enums\EventType;
+use App\Enums\SuppressionReason;
 use App\Http\Controllers\Controller;
 use App\Models\CampaignLink;
 use App\Models\CampaignRecipient;
@@ -10,11 +11,14 @@ use App\Models\Organization;
 use App\Services\Campaigns\CampaignRenderer;
 use App\Services\Campaigns\EventRecorder;
 use App\Services\Campaigns\TrackingLinks;
+use App\Services\Contacts\SuppressionService;
+use App\Support\Audit;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Tenancy\OrganizationScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\View\View;
 
 /**
  * Open pixel and click redirect. Signed links (HMAC); the redirect target is read from
@@ -63,9 +67,45 @@ class TrackingController extends Controller
                 $values[$key] ??= is_scalar($value) ? (string) $value : null;
             }
             $url = $renderer->replace($url, array_map(fn ($v) => $v === null ? null : rawurlencode((string) $v), $values), escapeHtml: false);
+        } elseif (str_contains($url, '{{')) {
+            // Pasted recipient: only the address is known.
+            $url = $renderer->replace($url, ['email' => rawurlencode($recipient->email)], escapeHtml: false);
         }
 
         return redirect()->away($url);
+    }
+
+    /**
+     * Unsubscribe page of a pasted recipient (no contact). GET only shows the confirmation
+     * (mail scanners follow links); POST, also the RFC 8058 one-click, suppresses the address
+     * for every campaign of the organization.
+     */
+    public function unsubscribe(Request $request, string $token, string $signature, SuppressionService $suppressions): Response|View
+    {
+        abort_unless($this->links->valid($token, 'unsubscribe', $signature), 404);
+
+        $recipient = $this->recipient($token) ?? abort(404);
+        $organization = Organization::query()->findOrFail($recipient->organization_id);
+        $done = $suppressions->isSuppressed($recipient->email);
+
+        if ($request->isMethod('post') && ! $done) {
+            $oneClick = $request->has('List-Unsubscribe');
+            $suppressions->suppress($recipient->email, SuppressionReason::Unsubscribed, null, $oneClick ? 'one-click' : 'enlace', 'Destinatarios pegados');
+            $this->events->record(EventType::Unsubscribe, $recipient, ip: $request->ip(), userAgent: $request->userAgent());
+            Audit::record('contacts.unsubscribed', 'Una dirección pegada se dio de baja', null, ['campaign_id' => $recipient->campaign_id, 'source' => $oneClick ? 'one-click' : 'enlace'], organizationId: $organization->id);
+            $done = true;
+
+            if ($oneClick) {
+                return response('', 200);
+            }
+        }
+
+        return view('public.unsubscribe-address', [
+            'email' => $recipient->email,
+            'organization' => $organization,
+            'actionUrl' => $this->links->unsubscribeUrl($recipient),
+            'done' => $done,
+        ]);
     }
 
     private function recipient(string $token): ?CampaignRecipient

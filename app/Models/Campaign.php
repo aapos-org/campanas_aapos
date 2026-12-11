@@ -27,6 +27,8 @@ use Illuminate\Support\Carbon;
  * @property list<int> $tag_ids
  * @property int|null $segment_id
  * @property bool $ga_tracking
+ * @property string $recipient_source audience | pasted
+ * @property list<string>|null $pasted_emails
  * @property string|null $ga_title
  * @property array{audience?: string|null, segment?: string|null, tags?: list<string>}|null $sent_to
  * @property string $kind
@@ -78,7 +80,7 @@ use Illuminate\Support\Carbon;
  * @property-read Segment|null $segment
  * @property-read Collection<int, CampaignVariant> $variants
  */
-#[Fillable(['organization_id', 'name', 'subject', 'preheader', 'from_name', 'from_email', 'reply_to', 'audience_id', 'tag_ids', 'segment_id', 'sent_to', 'kind', 'ab_type', 'ab_sample_percent', 'ab_metric', 'ab_wait_hours', 'ab_winner_variant_id', 'ab_sample_finished_at', 'ab_decided_at', 'mail_connection_id', 'template_id', 'editor', 'mjml', 'design', 'html', 'status', 'scheduled_at', 'planned_for', 'brevity_score', 'approval_status', 'approval_requested_by', 'approval_requested_at', 'approved_by', 'approved_at', 'approval_fingerprint', 'timezone', 'rate_per_minute', 'track_opens', 'track_clicks', 'ga_tracking', 'ga_title', 'recipients_count', 'sent_count', 'failed_count', 'skipped_count', 'status_reason', 'job_batch_id', 'started_at', 'finished_at', 'last_test_sent_at', 'is_historic', 'mailchimp_id', 'mailchimp_web_id', 'report_summary', 'created_by'])]
+#[Fillable(['organization_id', 'name', 'subject', 'preheader', 'from_name', 'from_email', 'reply_to', 'audience_id', 'tag_ids', 'segment_id', 'recipient_source', 'pasted_emails', 'sent_to', 'kind', 'ab_type', 'ab_sample_percent', 'ab_metric', 'ab_wait_hours', 'ab_winner_variant_id', 'ab_sample_finished_at', 'ab_decided_at', 'mail_connection_id', 'template_id', 'editor', 'mjml', 'design', 'html', 'status', 'scheduled_at', 'planned_for', 'brevity_score', 'approval_status', 'approval_requested_by', 'approval_requested_at', 'approved_by', 'approved_at', 'approval_fingerprint', 'timezone', 'rate_per_minute', 'track_opens', 'track_clicks', 'ga_tracking', 'ga_title', 'recipients_count', 'sent_count', 'failed_count', 'skipped_count', 'status_reason', 'job_batch_id', 'started_at', 'finished_at', 'last_test_sent_at', 'is_historic', 'mailchimp_id', 'mailchimp_web_id', 'report_summary', 'created_by'])]
 class Campaign extends Model
 {
     use BelongsToOrganization;
@@ -91,6 +93,7 @@ class Campaign extends Model
         'tag_ids' => '[]',
         'status' => 'draft',
         'kind' => 'regular',
+        'recipient_source' => 'audience',
     ];
 
     protected function casts(): array
@@ -113,6 +116,7 @@ class Campaign extends Model
             'track_opens' => 'boolean',
             'track_clicks' => 'boolean',
             'ga_tracking' => 'boolean',
+            'pasted_emails' => 'array',
             'is_historic' => 'boolean',
             'ab_sample_percent' => 'integer',
             'ab_wait_hours' => 'integer',
@@ -129,6 +133,25 @@ class Campaign extends Model
         return $this->belongsTo(Audience::class);
     }
 
+    public const PASTED_LABEL = 'Destinatarios pegados';
+
+    /** At most this many pasted addresses per campaign. */
+    public const PASTED_MAX = 1000;
+
+    /** «Destinatarios pegados»: goes to a pasted list of addresses instead of an audience. */
+    public function usesPastedRecipients(): bool
+    {
+        return $this->recipient_source === 'pasted' && ! $this->isAutomation();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function pastedEmails(): array
+    {
+        return array_values(array_filter((array) $this->pasted_emails, 'is_string'));
+    }
+
     /**
      * Who the campaign goes to right now: audience, segment and tag names.
      *
@@ -136,6 +159,10 @@ class Campaign extends Model
      */
     public function recipientsDescription(): array
     {
+        if ($this->usesPastedRecipients()) {
+            return ['audience' => self::PASTED_LABEL.' ('.count($this->pastedEmails()).')', 'segment' => null, 'tags' => []];
+        }
+
         $tagIds = array_map(intval(...), (array) $this->tag_ids);
 
         return [
@@ -154,7 +181,7 @@ class Campaign extends Model
         $to = $this->sent_to;
 
         if (! is_array($to) || blank($to['audience'] ?? null)) {
-            return $this->audience?->name;
+            return $this->usesPastedRecipients() ? $this->recipientsDescription()['audience'] : $this->audience?->name;
         }
 
         $parts = [(string) $to['audience']];
