@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form, Head, Link, router } from '@inertiajs/vue3';
+import { Form, Head, router } from '@inertiajs/vue3';
 import {
     AlertTriangle,
     CalendarClock,
@@ -12,7 +12,14 @@ import {
     Smartphone,
     XCircle,
 } from '@lucide/vue';
-import { computed, reactive, ref, watch } from 'vue';
+import {
+    computed,
+    onBeforeUnmount,
+    onMounted,
+    reactive,
+    ref,
+    watch,
+} from 'vue';
 import CampaignController from '@/actions/App/Http/Controllers/Campaigns/CampaignController';
 import CampaignApprovalPanel from '@/components/CampaignApprovalPanel.vue';
 import type {
@@ -251,6 +258,19 @@ const abLabel = computed(
 
 // ---- Content preview. ----
 const device = ref<'desktop' | 'mobile'>('desktop');
+// The design opens in its own tab: coming back refreshes the summary and the preview.
+const designOpened = ref(false);
+const previewKey = ref(0);
+const refreshAfterDesign = () => {
+    if (!designOpened.value || editing.value !== null) {
+        return;
+    }
+
+    designOpened.value = false;
+    router.reload({ onSuccess: () => previewKey.value++ });
+};
+onMounted(() => window.addEventListener('focus', refreshAfterDesign));
+onBeforeUnmount(() => window.removeEventListener('focus', refreshAfterDesign));
 const checkingLinks = ref(false);
 const checkLinks = () =>
     router.get(
@@ -814,13 +834,18 @@ const removeSchedule = () =>
                             size="sm"
                             class="shrink-0"
                         >
-                            <Link :href="content(campaign.id)"
+                            <a
+                                :href="content.url(campaign.id)"
+                                target="_blank"
+                                @click="designOpened = true"
                                 ><Palette aria-hidden="true" />{{
                                     hasContent
                                         ? 'Editar diseño'
                                         : 'Diseñar el correo'
-                                }}</Link
-                            >
+                                }}<ExternalLink
+                                    class="size-3.5 opacity-70"
+                                    aria-label="(se abre en otra pestaña)"
+                            /></a>
                         </Button>
                     </template>
                 </SummarySection>
@@ -865,6 +890,7 @@ const removeSchedule = () =>
                         </div>
                     </div>
                     <iframe
+                        :key="previewKey"
                         :src="preview.url(campaign.id)"
                         sandbox=""
                         title="Vista previa del correo"
