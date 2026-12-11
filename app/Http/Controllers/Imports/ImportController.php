@@ -10,11 +10,14 @@ use App\Models\Audience;
 use App\Models\ImportBatch;
 use App\Models\ImportBatchRow;
 use App\Models\MergeField;
+use App\Models\Subscription;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\Imports\ContactImporter;
 use App\Services\Imports\SpreadsheetReader;
 use App\Support\Audit;
 use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -169,10 +172,30 @@ class ImportController extends Controller
     {
         $import->load(['audience:id,name', 'user:id,name']);
 
+        $issues = $import->rows()->orderBy('row_number')->limit(100)->get();
+
+        // Where each skipped existing contact is now, so it can be moved from there.
+        $existing = $issues->where('reason', ContactImporter::EXISTING_REASON)->pluck('email')->filter()->unique()->values();
+        $audiencesByEmail = Subscription::query()
+            ->whereHas('audience')
+            ->whereHas('contact', fn (Builder $q) => $q->whereIn('email', $existing))
+            ->with(['audience:id,name', 'contact:id,email'])
+            ->get()
+            ->groupBy(fn (Subscription $s) => $s->contactOrFail()->email)
+            ->map(fn ($subs) => $subs->map(fn (Subscription $s) => [
+                'id' => $s->audience_id,
+                'name' => $s->audience?->name,
+                'status_label' => $s->status->label(),
+                'current' => $s->audience_id === $import->audience_id,
+            ])->sortBy('name')->values());
+
         return Inertia::render('imports/Show', [
             'import' => $this->present($import),
-            'issues' => $import->rows()->orderBy('row_number')->limit(100)->get()
-                ->map(fn (ImportBatchRow $r) => $r->only(['row_number', 'email', 'outcome', 'reason'])),
+            'issues' => $issues->map(fn (ImportBatchRow $r) => $r->only(['row_number', 'email', 'outcome', 'reason']) + [
+                'audiences' => $r->reason === ContactImporter::EXISTING_REASON
+                    ? ($audiencesByEmail->get((string) $r->email) ?? [])
+                    : null,
+            ]),
             'issuesTotal' => $import->rows()->count(),
         ]);
     }

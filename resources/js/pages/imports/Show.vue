@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, usePoll } from '@inertiajs/vue3';
-import { Download, XCircle } from '@lucide/vue';
+import { ArrowUpRight, Download, XCircle } from '@lucide/vue';
 import { watch } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,14 @@ const props = defineProps<{
         email: string | null;
         outcome: string;
         reason: string;
+        audiences:
+            | {
+                  id: number;
+                  name: string;
+                  status_label: string;
+                  current: boolean;
+              }[]
+            | null;
     }[];
     issuesTotal: number;
 }>();
@@ -149,6 +157,13 @@ const stats = [
                     verlas todas)
                 </span>
             </h2>
+            <p
+                v-if="issues.some((i) => i.audiences?.length)"
+                class="text-sm text-muted-foreground"
+            >
+                Para traer un contacto que ya existía, abre su audiencia actual
+                (se abre filtrada por su correo), selecciónalo y usa «Mover a…».
+            </p>
             <ul class="grid gap-2">
                 <li
                     v-for="issue in issues"
@@ -175,6 +190,44 @@ const stats = [
                     <span class="text-muted-foreground">{{
                         issue.reason
                     }}</span>
+                    <span
+                        v-if="issue.audiences"
+                        class="flex flex-wrap items-center gap-1.5 sm:ml-auto"
+                    >
+                        <template v-if="issue.audiences.length">
+                            <span class="text-xs text-muted-foreground"
+                                >Está en:</span
+                            >
+                            <Link
+                                v-for="a in issue.audiences"
+                                :key="a.id"
+                                :href="
+                                    showAudience(a.id, {
+                                        query: { search: issue.email },
+                                    })
+                                "
+                                class="inline-flex items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-xs font-medium hover:bg-accent"
+                                :title="
+                                    a.current
+                                        ? 'Ya está en esta audiencia'
+                                        : `Abrir en «${a.name}» para moverlo`
+                                "
+                            >
+                                {{ a.name }}
+                                <span class="font-normal text-muted-foreground"
+                                    >· {{ a.status_label }}</span
+                                >
+                                <ArrowUpRight
+                                    v-if="!a.current"
+                                    class="size-3"
+                                    aria-hidden="true"
+                                />
+                            </Link>
+                        </template>
+                        <span v-else class="text-xs text-muted-foreground"
+                            >No está en ninguna audiencia activa.</span
+                        >
+                    </span>
                 </li>
             </ul>
         </section>
