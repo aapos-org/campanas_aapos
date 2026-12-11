@@ -22,7 +22,7 @@ beforeEach(function () {
 
 function storedImageUrl(): string
 {
-    return Storage::disk('public')->url(InlineImages::DIRECTORY.'/'.hash('sha256', base64_decode(TINY_PNG)).'.png');
+    return '/storage/'.InlineImages::DIRECTORY.'/'.hash('sha256', base64_decode(TINY_PNG)).'.png';
 }
 
 it('hosts images embedded in base64 when the content is saved', function () {
@@ -48,7 +48,27 @@ it('links embedded images when sending content saved before they were hosted', f
 
     $email = app(CampaignRenderer::class)->render($this->campaign->fresh(), $this->org, null, null, null);
 
-    expect($email->html)->toContain(storedImageUrl())->not->toContain('data:image');
+    expect($email->html)->toContain('src="'.rtrim((string) config('app.url'), '/').storedImageUrl().'"')->not->toContain('data:image');
+});
+
+it('sends uploaded images with the current public address, even if saved with another one', function () {
+    config(['app.url' => 'https://campanas.amigosproobras.org']);
+    $name = InlineImages::DIRECTORY.'/'.hash('sha256', base64_decode(TINY_PNG)).'.png';
+    Storage::disk('public')->put($name, base64_decode(TINY_PNG));
+    $missing = InlineImages::DIRECTORY.'/'.str_repeat('a', 64).'.png';
+
+    $this->campaign->forceFill(['html' => '<html><body>'
+        .'<img src="/storage/'.$name.'">'
+        .'<img src="http://localhost:8080/storage/'.$name.'">'
+        .'<img src="https://viejo.trycloudflare.com/storage/'.$name.'">'
+        .'<img src="https://otro-sitio.com/storage/'.$missing.'">'
+        .'<p>Hola</p></body></html>'])->saveQuietly();
+
+    $html = app(CampaignRenderer::class)->render($this->campaign->fresh(), $this->org, null, null, null)->html;
+
+    expect(substr_count($html, 'src="https://campanas.amigosproobras.org/storage/'.$name.'"'))->toBe(3)
+        ->and($html)->not->toContain('localhost:8080')->not->toContain('trycloudflare')
+        ->and($html)->toContain('https://otro-sitio.com/storage/'.$missing);
 });
 
 it('leaves alone what is not a real image', function () {
