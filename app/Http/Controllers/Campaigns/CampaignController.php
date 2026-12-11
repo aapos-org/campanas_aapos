@@ -525,7 +525,7 @@ class CampaignController extends Controller
     {
         $copy = $campaign->replicate([
             'status', 'scheduled_at', 'started_at', 'finished_at', 'recipients_count', 'sent_count', 'failed_count', 'skipped_count',
-            'status_reason', 'job_batch_id', 'last_test_sent_at', 'is_historic', 'mailchimp_id', 'mailchimp_web_id', 'report_summary',
+            'status_reason', 'job_batch_id', 'last_test_sent_at', 'is_historic', 'mailchimp_id', 'mailchimp_web_id', 'report_summary', 'sent_to',
         ]);
         $copy->name = mb_substr($campaign->name.' (copia)', 0, 150);
         $copy->status = CampaignStatus::Draft;
@@ -542,12 +542,31 @@ class CampaignController extends Controller
 
     public function destroy(Campaign $campaign, #[CurrentUser] User $user): RedirectResponse
     {
-        abort_unless($campaign->status === CampaignStatus::Draft, 422, 'Solo se pueden eliminar borradores.');
+        // Sent campaigns are kept: their reports and the consent history depend on them.
+        abort_unless(in_array($campaign->status, [CampaignStatus::Draft, CampaignStatus::Cancelled], true) && ! $campaign->is_historic, 422, 'Solo se pueden eliminar borradores y campañas canceladas.');
 
         $campaign->delete();
         Audit::record('campaigns.deleted', 'Campaña eliminada', $campaign, [], $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Campaña «{$campaign->name}» eliminada."]);
 
         return to_route('campaigns.index');
+    }
+
+    /**
+     * Renaming is allowed in any state (also sent and historic campaigns): the name is only
+     * internal and never reaches recipients.
+     */
+    public function rename(Request $request, Campaign $campaign, #[CurrentUser] User $user): RedirectResponse
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:150']], [], ['name' => 'nombre']);
+        $old = $campaign->name;
+
+        // Quietly: the name is not part of what gets approved.
+        $campaign->forceFill(['name' => trim($data['name'])])->saveQuietly();
+        Audit::record('campaigns.renamed', 'Campaña renombrada', $campaign, ['from' => $old, 'to' => $campaign->name], $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Nombre actualizado.']);
+
+        return back();
     }
 
     /**
@@ -602,7 +621,7 @@ class CampaignController extends Controller
             'id' => $campaign->id,
             'name' => $campaign->name,
             'subject' => $campaign->subject,
-            'audience' => $campaign->audience?->name,
+            'audience' => $campaign->audienceLabel(),
             'status' => $campaign->status->value,
             'status_label' => $campaign->status->label(),
             'is_historic' => $campaign->is_historic,
