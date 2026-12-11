@@ -38,6 +38,8 @@ const props = defineProps<{
     live: boolean;
     liveOn: boolean;
     smartBrevity: boolean;
+    /** Starts minimized (bottom bar under the editor). */
+    collapsed?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -46,7 +48,7 @@ const emit = defineEmits<{
     reviewNow: [];
 }>();
 
-const open = ref(true);
+const open = ref(!props.collapsed);
 const { number } = useFormat();
 
 const findings = computed(() =>
@@ -186,6 +188,11 @@ const copy = async (text: string) => {
                     class="rounded-full bg-primary/15 px-2 text-xs text-primary tabular-nums"
                     >{{ findings.length }}</span
                 >
+                <BrevityScore
+                    v-if="!open && smartBrevity && metrics"
+                    :score="metrics.score"
+                    compact
+                />
             </span>
             <ChevronRight
                 class="size-4 transition-transform"

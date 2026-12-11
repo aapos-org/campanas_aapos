@@ -124,14 +124,24 @@ class CampaignController extends Controller
             return to_route('campaigns.show', $campaign);
         }
 
-        return Inertia::render('campaigns/Edit', [
-            'campaign' => $this->detail($campaign),
+        // One summary page (as in Mailchimp) replaced the settings / content / review steps.
+        return to_route('campaigns.review', $campaign);
+    }
+
+    /**
+     * What the summary page needs to edit each section in place.
+     *
+     * @return array<string, mixed>
+     */
+    private function editOptions(): array
+    {
+        return [
             'audiences' => Audience::query()->orderBy('name')->get(['id', 'name']),
             'tags' => Tag::query()->orderBy('name')->get(['id', 'name']),
             'segments' => Segment::query()->orderBy('name')->get(['id', 'name', 'audience_id']),
             'connections' => MailConnection::query()->orderByDesc('is_default')->orderBy('name')->get()
                 ->map(fn (MailConnection $c) => ['id' => $c->id, 'name' => $c->name, 'driver_label' => $c->driver->label(), 'from_email' => $c->from_email, 'status' => $c->status->value, 'daily_limit' => $c->daily_limit]),
-        ]);
+        ];
     }
 
     public function update(Request $request, Campaign $campaign, #[CurrentUser] User $user): RedirectResponse
@@ -303,14 +313,20 @@ class CampaignController extends Controller
         $campaign->load(['audience', 'mailConnection']);
         $checks = $checklist->run($campaign, $this->organization(), checkLinks: request()->boolean('enlaces'));
 
-        return Inertia::render('campaigns/Review', [
+        $canManage = $user->can(Permission::CampaignsManage->value);
+
+        return Inertia::render('campaigns/Summary', [
             'campaign' => $this->detail($campaign),
+            'options' => $canManage ? $this->editOptions() : null,
+            'hasContent' => filled($campaign->html) || filled($campaign->mjml),
+            'contentEditable' => $this->contentEditable($campaign),
             'checks' => $checks,
             'blocked' => PreSendChecklist::blocks($checks),
             'linksChecked' => request()->boolean('enlaces'),
             'canSend' => $user->can(Permission::CampaignsSend->value),
-            'canManage' => $user->can(Permission::CampaignsManage->value),
+            'canManage' => $canManage,
             'timezone' => $campaign->timezone,
+            'scheduledAt' => $campaign->scheduled_at?->timezone($campaign->timezone)->format('Y-m-d\TH:i'),
             'brevityScore' => $campaign->brevity_score,
             'approval' => $approval->state($campaign->loadMissing(['approvalRequester:id,name', 'approver:id,name']), $this->organization(), $user),
             'comments' => $campaign->comments()->with('user:id,name')->oldest()->limit(200)->get()

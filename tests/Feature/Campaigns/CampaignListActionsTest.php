@@ -82,3 +82,38 @@ it('fills the audience of historic Mailchimp campaigns from the backup', functio
     expect($historic->fresh()->audienceLabel())->toBe('Lista borrada · Segmento: Contactos que abrieron')
         ->and($other->fresh()->sent_to)->toBeNull();
 });
+
+it('opens a single summary page with what each section needs to edit in place', function () {
+    $this->actingAs($this->editor)->get(route('campaigns.edit', $this->campaign))
+        ->assertRedirect(route('campaigns.review', $this->campaign));
+
+    $this->actingAs($this->editor)->get(route('campaigns.review', $this->campaign))->assertOk()
+        ->assertInertia(fn ($page) => $page->component('campaigns/Summary')
+            ->where('canManage', true)->where('contentEditable', true)
+            ->has('options.audiences')->has('options.connections')->where('scheduledAt', null));
+
+    // A section saves only its fields, but the whole form goes along: nothing else is lost.
+    $this->campaign->update(['tag_ids' => [Tag::factory()->create()->id], 'reply_to' => 'responde@example.org']);
+    $this->actingAs($this->editor)->put(route('campaigns.update', $this->campaign), [
+        'name' => $this->campaign->name, 'subject' => 'Nuevo asunto', 'audience_id' => $this->audience->id,
+        'tag_ids' => $this->campaign->tag_ids, 'reply_to' => 'responde@example.org', 'from_email' => $this->campaign->from_email,
+        'mail_connection_id' => $this->campaign->mail_connection_id, 'track_opens' => true, 'track_clicks' => true, 'ga_tracking' => true,
+    ])->assertRedirect(route('campaigns.review', $this->campaign));
+
+    expect($this->campaign->fresh())->subject->toBe('Nuevo asunto')->reply_to->toBe('responde@example.org')->tag_ids->toHaveCount(1);
+});
+
+it('schedules from the summary and can remove the schedule', function () {
+    $when = now('America/Guatemala')->addDay()->format('Y-m-d\TH:i');
+    $this->campaign->update(['timezone' => 'America/Guatemala']);
+
+    $this->actingAs($this->editor)->post(route('campaigns.send', $this->campaign), ['confirmation' => 'enviar', 'scheduled_at' => $when])
+        ->assertSessionHasNoErrors();
+    expect($this->campaign->fresh()->status)->toBe(CampaignStatus::Scheduled);
+
+    $this->actingAs($this->editor)->get(route('campaigns.review', $this->campaign))
+        ->assertInertia(fn ($page) => $page->where('scheduledAt', $when)->where('campaign.status', 'scheduled'));
+
+    $this->actingAs($this->editor)->post(route('campaigns.unschedule', $this->campaign))->assertRedirect(route('campaigns.review', $this->campaign));
+    expect($this->campaign->fresh()->status)->toBe(CampaignStatus::Draft);
+});

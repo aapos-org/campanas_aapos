@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import type { FormDataConvertible } from '@inertiajs/core';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
-import { ArrowRight, Code, LayoutTemplate, Save, Sparkles } from '@lucide/vue';
+import {
+    ArrowLeft,
+    ArrowRight,
+    Code,
+    LayoutTemplate,
+    Save,
+    Sparkles,
+} from '@lucide/vue';
 import { ref, watch } from 'vue';
-import CampaignSteps from '@/components/CampaignSteps.vue';
 import ContentDraftDialog from '@/components/email/ContentDraftDialog.vue';
 import ContentReviewPanel from '@/components/email/ContentReviewPanel.vue';
 import EmailEditor from '@/components/email/EmailEditor.vue';
@@ -166,11 +172,13 @@ const start = (data: { template_id?: number; base?: string }) =>
     <Head :title="`Contenido · ${campaign.name}`" />
 
     <div class="flex flex-1 flex-col gap-4 p-4 md:p-6">
-        <CampaignSteps
+        <Link
             v-if="!automationId"
-            :campaign-id="campaign.id"
-            current="content"
-        />
+            :href="review(campaign.id)"
+            class="flex w-fit items-center gap-1 text-sm text-muted-foreground underline-offset-2 hover:underline"
+            ><ArrowLeft class="size-4" aria-hidden="true" />Resumen de la
+            campaña</Link
+        >
         <p v-else class="text-sm text-muted-foreground">
             Correo de una automatización.
             <a
@@ -278,7 +286,8 @@ const start = (data: { template_id?: number; base?: string }) =>
                         @click="
                             save(() => router.visit(review.url(campaign.id)))
                         "
-                        >Guardar y revisar<ArrowRight aria-hidden="true"
+                        >Guardar y volver al resumen<ArrowRight
+                            aria-hidden="true"
                     /></Button>
                 </div>
             </div>
@@ -317,9 +326,8 @@ const start = (data: { template_id?: number; base?: string }) =>
                 automáticamente un pie con la dirección física y los enlaces de
                 baja y preferencias.
             </p>
-            <div
-                class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start"
-            >
+            <!-- The editor uses the full width; the review sits minimized below it. -->
+            <div class="space-y-4">
                 <div
                     v-if="campaign.editor === 'visual'"
                     class="h-[calc(100vh-280px)] min-h-[600px]"
@@ -334,7 +342,8 @@ const start = (data: { template_id?: number; base?: string }) =>
                 </div>
                 <HtmlEditor v-else v-model="html" />
                 <ContentReviewPanel
-                    class="xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)]"
+                    class="sticky bottom-2 z-20 max-h-[50vh] shadow-lg"
+                    collapsed
                     :config="reviewConfig"
                     :status="reviewStatus"
                     :reason="reviewReason"
