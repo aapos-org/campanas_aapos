@@ -3,7 +3,10 @@ import { initializeTheme } from '@/composables/useAppearance';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
-import { initializeFlashToast } from '@/lib/flashToast';
+import {
+    initializeFlashToast,
+    initializeHttpErrorToasts,
+} from '@/lib/flashToast';
 
 // CSP nonce for styles injected at runtime (progress bar, dialogs).
 const cspNonce =
@@ -47,3 +50,4 @@ initializeTheme();
 
 // This will listen for flash toast data from the server...
 initializeFlashToast();
+initializeHttpErrorToasts();

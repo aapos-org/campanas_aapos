@@ -110,3 +110,12 @@ it('manages destinations from the panel and sends a test ping', function () {
 
     $this->actingAs(userWithRole(Role::Editor, $this->org))->get(route('admin.outgoing-webhooks.index'))->assertForbidden();
 });
+
+it('confirms with a message when an endpoint is deleted, and a second delete is a 404', function () {
+    $hook = endpoint();
+
+    $this->actingAs($this->admin)->delete(route('admin.outgoing-webhooks.destroy', $hook))
+        ->assertRedirect()
+        ->assertInertiaFlash('toast.message', 'Webhook eliminado.');
+    $this->actingAs($this->admin)->delete(route('admin.outgoing-webhooks.destroy', $hook))->assertNotFound();
+});

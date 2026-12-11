@@ -496,6 +496,7 @@ class CampaignController extends Controller
     public function cancel(Campaign $campaign, CampaignSender $sender, #[CurrentUser] User $user): RedirectResponse
     {
         $sender->cancel($campaign, $user);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Envío cancelado.']);
 
         return back();
     }

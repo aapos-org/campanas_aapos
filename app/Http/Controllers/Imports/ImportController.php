@@ -210,6 +210,7 @@ class ImportController extends Controller
             }
 
             Audit::record('imports.cancelled', 'Importación cancelada', $import, [], $user);
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Importación cancelada.']);
         }
 
         return to_route('imports.show', $import);

@@ -88,7 +88,9 @@ it('deletes a form from the list and stops serving it', function () {
 
     $this->actingAs(userWithRole(Role::Viewer, $this->editor->organization))->delete(route('forms.destroy', $form))->assertForbidden();
 
-    $this->actingAs($this->editor)->delete(route('forms.destroy', $form))->assertRedirect(route('forms.index'));
+    $this->actingAs($this->editor)->delete(route('forms.destroy', $form))
+        ->assertRedirect(route('forms.index'))
+        ->assertInertiaFlash('toast.type', 'success');
 
     expect(Form::query()->count())->toBe(0);
     $this->get(route('forms.public.show', $form->slug))->assertNotFound();
